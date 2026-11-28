@@ -38,6 +38,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,6 +56,7 @@ import dev.yoann.githubtrend.core.DataSource
 import dev.yoann.githubtrend.core.TrendingRepo
 import dev.yoann.githubtrend.resources.Res
 import dev.yoann.githubtrend.resources.all_languages
+import dev.yoann.githubtrend.resources.filter_languages
 import dev.yoann.githubtrend.resources.empty_body
 import dev.yoann.githubtrend.resources.empty_title
 import dev.yoann.githubtrend.resources.error_title
@@ -159,6 +164,16 @@ private fun FilterRail(
         Spacer(Modifier.height(20.dp))
         RailLabel(stringResource(Res.string.languages))
 
+        var languageQuery by remember { mutableStateOf("") }
+        val needle = languageQuery.trim()
+        val railLanguages = state.languages.filter {
+            needle.isEmpty() || it.contains(needle, ignoreCase = true)
+        }
+        if (state.languages.size >= LANGUAGE_FILTER_THRESHOLD) {
+            LanguageFilterField(languageQuery) { languageQuery = it }
+            Spacer(Modifier.height(6.dp))
+        }
+
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             item {
                 LanguageRow(
@@ -169,7 +184,7 @@ private fun FilterRail(
                     onClick = { onLanguageChange(null) },
                 )
             }
-            items(state.languages, key = { it }) { language ->
+            items(railLanguages, key = { it }) { language ->
                 LanguageRow(
                     label = language,
                     selected = state.language == language,
@@ -243,11 +258,13 @@ private fun LanguageRow(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Text(
-            count.toString(),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        if (count > 0) {
+            Text(
+                count.toString(),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -349,7 +366,7 @@ private fun TrendingContent(
                         onClick = { onLanguageChange(null) },
                         label = { Text(stringResource(Res.string.all_languages)) },
                     )
-                    state.languages.forEach { language ->
+                    state.quickLanguages.forEach { language ->
                         FilterChip(
                             selected = state.language == language,
                             onClick = { onLanguageChange(language) },
@@ -388,6 +405,23 @@ private fun TrendingContent(
             }
         }
     }
+}
+
+private const val LANGUAGE_FILTER_THRESHOLD = 12
+
+@Composable
+private fun LanguageFilterField(value: String, onValueChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+        shape = RoundedCornerShape(8.dp),
+        placeholder = {
+            Text(stringResource(Res.string.filter_languages), style = MaterialTheme.typography.bodySmall)
+        },
+        textStyle = MaterialTheme.typography.bodySmall,
+    )
 }
 
 @Composable

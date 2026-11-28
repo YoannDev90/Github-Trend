@@ -166,6 +166,29 @@ pub fn language_colors(
     }
 }
 
+fn catalog_names(colors: Vec<LanguageColor>) -> Vec<String> {
+    colors.into_iter().map(|entry| entry.language).collect()
+}
+
+/// Every language the colours catalogue knows, so the filter can offer more
+/// than the handful of languages present in one trending page.
+///
+/// A missing catalogue is not fatal: an empty list makes the UI fall back to
+/// the languages of the current feed.
+pub fn language_catalog(db: &Db, http: &Http, config: &Config, force: bool) -> Vec<String> {
+    match language_colors(db, http, config, force) {
+        Ok(colors) => {
+            let names = catalog_names(colors);
+            tracing::debug!(count = names.len(), "language catalogue loaded");
+            names
+        }
+        Err(err) => {
+            tracing::warn!(%err, "language catalogue unavailable, filtering on the feed only");
+            Vec::new()
+        }
+    }
+}
+
 fn parse_colors(json: &str) -> Result<Vec<LanguageColor>, CoreError> {
     let raw: HashMap<String, RawColor> = serde_json::from_str(json)?;
     let mut colors: Vec<LanguageColor> = raw
@@ -199,6 +222,27 @@ mod tests {
         assert_eq!(colors.len(), 2);
         assert_eq!(colors[0].language, "Go");
         assert_eq!(colors[1].color, "#dea584");
+    }
+
+    #[test]
+    fn catalogue_keeps_the_alphabetical_catalogue_order() {
+        let colors = parse_colors(
+            r##"{ "Rust": { "color": "#dea584" }, "Go": { "color": "#00ADD8" }, "Odd": { "color": null } }"##,
+        )
+        .unwrap();
+        assert_eq!(catalog_names(colors), vec!["Go".to_string(), "Rust".to_string()]);
+    }
+
+    #[test]
+    fn catalogue_is_empty_rather_than_fatal_when_offline() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut config = Config::default();
+        config.github.colors_url = "http://127.0.0.1:1/colors".to_string();
+        config.trending.max_retries = 0;
+        let db = Db::open(&dir.path().join("db.sqlite")).unwrap();
+        let http = Http::new(&config).unwrap();
+
+        assert!(language_catalog(&db, &http, &config, false).is_empty());
     }
 
     #[test]

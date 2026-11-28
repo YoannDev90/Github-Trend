@@ -7,7 +7,7 @@ Desktop and mobile client for GitHub Trending. Rust core, Compose Multiplatform 
 ## What it does today
 
 - Trending repositories for today / this week / this month / all time
-- Filter by language (searchable rail on desktop, chips on mobile)
+- Filter by language: the full catalogue in a searchable rail on desktop, the feed's languages as chips on mobile
 - Search across name, description and language
 - Instant paint from the local SQLite cache, then refresh in the background
 - Honest source badge: live, cached, or offline copy when the network fails

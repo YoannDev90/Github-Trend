@@ -10,6 +10,7 @@
     <string name="refresh">Refresh</string>
     <string name="languages">Languages</string>
     <string name="all_languages">All languages</string>
+    <string name="filter_languages">Filter languages</string>
     <string name="source_network">live</string>
     <string name="source_cache">cached</string>
     <string name="source_stale">offline copy</string>

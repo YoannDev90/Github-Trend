@@ -34,6 +34,10 @@ class CoreGateway(dataDir: String = appDataDirectory()) : AutoCloseable {
     suspend fun languageColors(force: Boolean = false): List<LanguageColor> =
         withContext(ioDispatcher) { core.languageColors(force) }
 
+    /** Catalogue of languages the filter can offer; empty when unreachable. */
+    suspend fun languages(force: Boolean = false): List<String> =
+        withContext(ioDispatcher) { core.languages(force) }
+
     suspend fun cacheStats(): CacheStats = withContext(ioDispatcher) { core.cacheStats() }
 
     override fun close() = core.close()

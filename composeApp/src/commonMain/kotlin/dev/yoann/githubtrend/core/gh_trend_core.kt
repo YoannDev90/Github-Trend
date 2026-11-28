@@ -745,6 +745,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_language_colors(
     ): Int
+    external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_languages(
+    ): Int
     external fun uniffi_gh_trend_core_checksum_constructor_ghtrendcore_new(
     ): Int
     external fun ffi_gh_trend_core_uniffi_contract_version(
@@ -785,6 +787,8 @@ internal object UniffiLib {
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_info(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_language_colors(`ptr`: Long,`force`: Byte,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_gh_trend_core_fn_method_ghtrendcore_languages(`ptr`: Long,`force`: Byte,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun ffi_gh_trend_core_rustbuffer_alloc(`size`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -921,6 +925,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_language_colors() and 0xFFFF) != 39956) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_languages() and 0xFFFF) != 23291) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_gh_trend_core_checksum_constructor_ghtrendcore_new() and 0xFFFF) != 48357) {
@@ -1335,6 +1342,11 @@ public interface GhTrendCoreInterface {
     
     fun `languageColors`(`force`: kotlin.Boolean): List<LanguageColor>
     
+    /**
+     * Language names offered by the filter, catalogue order.
+     */
+    fun `languages`(`force`: kotlin.Boolean): List<kotlin.String>
+    
     companion object
 }
 
@@ -1546,6 +1558,23 @@ open class GhTrendCore: Disposable, AutoCloseable, GhTrendCoreInterface
     callWithHandle {
     uniffiRustCallWithError(CoreException) { _status ->
     UniffiLib.uniffi_gh_trend_core_fn_method_ghtrendcore_language_colors(
+        it,
+        
+        FfiConverterBoolean.lower(`force`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Language names offered by the filter, catalogue order.
+     */override fun `languages`(`force`: kotlin.Boolean): List<kotlin.String> {
+            return FfiConverterSequenceString.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_gh_trend_core_fn_method_ghtrendcore_languages(
         it,
         
         FfiConverterBoolean.lower(`force`),_status)
@@ -2186,6 +2215,34 @@ public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?>
         } else {
             buf.put(1)
             FfiConverterString.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceString: FfiConverterRustBuffer<List<kotlin.String>> {
+    override fun read(buf: ByteBuffer): List<kotlin.String> {
+        val len = buf.getInt()
+        return List<kotlin.String>(len) {
+            FfiConverterString.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<kotlin.String>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterString.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<kotlin.String>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterString.write(it, buf)
         }
     }
 }

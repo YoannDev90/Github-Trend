@@ -22,6 +22,8 @@ enum class TimeRange(val apiValue: String) {
 data class TrendingUiState(
     val repos: List<TrendingRepo> = emptyList(),
     val colors: Map<String, String> = emptyMap(),
+    val catalog: List<String> = emptyList(),
+    val feedLanguages: List<String> = emptyList(),
     val since: TimeRange = TimeRange.Daily,
     val language: String? = null,
     val query: String = "",
@@ -29,8 +31,17 @@ data class TrendingUiState(
     val source: DataSource? = null,
     val error: String? = null,
 ) {
+    /**
+     * Feed languages first (most represented first), then the whole catalogue.
+     * [feedLanguages] is only refreshed from an unfiltered page: rebuilding it
+     * from the filtered page would leave the selected language alone in the list.
+     */
     val languages: List<String>
-        get() = repos.mapNotNull { it.language }.distinct().sorted()
+        get() = (feedLanguages + listOfNotNull(language) + catalog).distinct()
+
+    /** Phones keep a short chip row: the feed plus the active choice. */
+    val quickLanguages: List<String>
+        get() = (listOfNotNull(language) + feedLanguages).distinct()
 
     val visibleRepos: List<TrendingRepo>
         get() {
@@ -45,6 +56,16 @@ data class TrendingUiState(
             }
         }
 }
+
+/** Distinct languages, most represented first, then alphabetically. */
+internal fun orderLanguages(languages: Iterable<String?>): List<String> =
+    languages.filterNotNull()
+        .filter { it.isNotBlank() }
+        .groupingBy { it }
+        .eachCount()
+        .entries
+        .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
+        .map { it.key }
 
 /**
  * Screen-level state. Deliberately framework-free (no ViewModel dependency):
@@ -65,6 +86,7 @@ class TrendingStore(
         if (started) return
         started = true
         loadColors()
+        loadCatalogue()
         paintFromCache()
         refresh(force = false)
     }
@@ -83,6 +105,11 @@ class TrendingStore(
                 )
                 state = state.copy(
                     repos = result.repos,
+                    feedLanguages = if (snapshot.language == null) {
+                        orderLanguages(result.repos.map { it.language })
+                    } else {
+                        state.feedLanguages
+                    },
                     source = result.source,
                     isLoading = false,
                     error = null,
@@ -127,7 +154,21 @@ class TrendingStore(
             if (cached.isEmpty() || state.since != snapshot.since || state.language != snapshot.language) {
                 return@launch
             }
-            state = state.copy(repos = cached, source = DataSource.CACHE)
+            val seed = if (snapshot.language == null && state.feedLanguages.isEmpty()) {
+                orderLanguages(cached.map { it.language })
+            } else {
+                state.feedLanguages
+            }
+            state = state.copy(repos = cached, feedLanguages = seed, source = DataSource.CACHE)
+        }
+    }
+
+    private fun loadCatalogue() {
+        if (state.catalog.isNotEmpty()) return
+        scope.launch {
+            runCatching { gateway.languages() }.onSuccess { names ->
+                if (names.isNotEmpty()) state = state.copy(catalog = names)
+            }
         }
     }
 

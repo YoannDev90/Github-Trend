@@ -107,6 +107,11 @@ impl GhTrendCore {
         trending::language_colors(&self.db, &self.http, &self.config, force)
     }
 
+    /// Language names offered by the filter, catalogue order.
+    pub fn languages(&self, force: bool) -> Vec<String> {
+        trending::language_catalog(&self.db, &self.http, &self.config, force)
+    }
+
     pub fn clear_cache(&self, table: CacheTable) -> Result<u64, CoreError> {
         let removed = self.db.clear(table)?;
         tracing::info!(?table, removed, "cache cleared");
