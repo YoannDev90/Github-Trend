@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -324,92 +325,97 @@ private fun TrendingContent(
 ) {
     val visible = state.visibleRepos
 
-    Column(modifier.padding(horizontal = if (compact) 14.dp else 24.dp)) {
-        Row(
-            Modifier.fillMaxWidth().padding(top = if (compact) 18.dp else 22.dp, bottom = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    Box(modifier, contentAlignment = Alignment.TopCenter) {
+        Column(
+            Modifier.widthIn(max = 1120.dp).fillMaxWidth().fillMaxHeight()
+                .padding(horizontal = if (compact) 14.dp else 24.dp)
         ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    "Trending",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    stringResource(Res.string.repo_count, visible.size),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            SourceBadge(state.source)
-            Spacer(Modifier.width(8.dp))
-            RefreshButton(busy = state.isLoading, onClick = onRefresh)
-        }
-
-        if (compact) {
-            SearchField(state.query, onQueryChange)
-            Spacer(Modifier.height(10.dp))
             Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                Modifier.fillMaxWidth().padding(top = if (compact) 18.dp else 22.dp, bottom = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                TimeRange.entries.forEach { range ->
-                    FilterChip(
-                        selected = state.since == range,
-                        onClick = { onRangeChange(range) },
-                        label = { Text(rangeLabel(range)) },
-                        colors = FilterChipDefaults.filterChipColors(),
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "Trending",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        stringResource(Res.string.repo_count, visible.size),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                SourceBadge(state.source)
+                Spacer(Modifier.width(8.dp))
+                RefreshButton(busy = state.isLoading, onClick = onRefresh)
             }
-            Spacer(Modifier.height(4.dp))
-            if (state.languages.isNotEmpty()) {
+
+            if (compact) {
+                SearchField(state.query, onQueryChange)
+                Spacer(Modifier.height(10.dp))
                 Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 4.dp),
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    FilterChip(
-                        selected = state.language == null,
-                        onClick = { onLanguageChange(null) },
-                        label = { Text(stringResource(Res.string.all_languages)) },
-                    )
-                    state.quickLanguages.forEach { language ->
+                    TimeRange.entries.forEach { range ->
                         FilterChip(
-                            selected = state.language == language,
-                            onClick = { onLanguageChange(language) },
-                            label = { Text(language) },
-                            leadingIcon = {
-                                Box(
-                                    Modifier.size(7.dp).clip(CircleShape)
-                                        .background(parseHexColor(state.colors[language]) ?: Color.Gray)
-                                )
-                            },
+                            selected = state.since == range,
+                            onClick = { onRangeChange(range) },
+                            label = { Text(rangeLabel(range)) },
+                            colors = FilterChipDefaults.filterChipColors(),
                         )
                     }
                 }
-            }
-        }
-
-        if (state.isLoading) {
-            LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 2.dp))
-        }
-
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            when {
-                state.error != null && state.repos.isEmpty() -> ErrorState(state.error, onRefresh)
-                visible.isEmpty() && state.isLoading -> LoadingState()
-                visible.isEmpty() && state.query.isNotBlank() -> NoResults()
-                visible.isEmpty() -> EmptyState(onRefresh)
-                else -> LazyColumn(
-                    Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(top = 2.dp, bottom = 32.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    itemsIndexed(visible, key = { _, repo -> repo.fullName }) { index, repo ->
-                        RepoCard(repo, state.colors[repo.language], index + 1)
+                Spacer(Modifier.height(4.dp))
+                if (state.languages.isNotEmpty()) {
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        FilterChip(
+                            selected = state.language == null,
+                            onClick = { onLanguageChange(null) },
+                            label = { Text(stringResource(Res.string.all_languages)) },
+                        )
+                        state.quickLanguages.forEach { language ->
+                            FilterChip(
+                                selected = state.language == language,
+                                onClick = { onLanguageChange(language) },
+                                label = { Text(language) },
+                                leadingIcon = {
+                                    Box(
+                                        Modifier.size(7.dp).clip(CircleShape)
+                                            .background(parseHexColor(state.colors[language]) ?: Color.Gray)
+                                    )
+                                },
+                            )
+                        }
                     }
                 }
             }
+
+            if (state.isLoading) {
+                LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 2.dp))
+            }
+
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                when {
+                    state.error != null && state.repos.isEmpty() -> ErrorState(state.error, onRefresh)
+                    visible.isEmpty() && state.isLoading -> LoadingState()
+                    visible.isEmpty() && state.query.isNotBlank() -> NoResults()
+                    visible.isEmpty() -> EmptyState(onRefresh)
+                    else -> LazyColumn(
+                        Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(top = 2.dp, bottom = 32.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        itemsIndexed(visible, key = { _, repo -> repo.fullName }) { index, repo ->
+                            RepoCard(repo, state.colors[repo.language], index + 1)
+                        }
+                }
+            }
+        }
         }
     }
 }
@@ -513,7 +519,7 @@ private fun RepoCard(repo: TrendingRepo, languageColor: String?, rank: Int) {
                                 append(repo.repoName)
                             }
                         },
-                        style = MaterialTheme.typography.titleSmall,
+                        style = MaterialTheme.typography.titleMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
@@ -530,7 +536,7 @@ private fun RepoCard(repo: TrendingRepo, languageColor: String?, rank: Int) {
                 }
 
                 repo.description?.takeIf { it.isNotBlank() }?.let { description ->
-                    Spacer(Modifier.height(3.dp))
+                    Spacer(Modifier.height(5.dp))
                     Text(
                         description,
                         style = MaterialTheme.typography.bodySmall,

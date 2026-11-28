@@ -126,13 +126,16 @@ jobs:
           - \`github-trend-$sha-linux.tar.gz\` — untar and run
             \`GithubTrend/bin/GithubTrend\`.
 
-          Checksums are in \`SHA256SUMS\`. Known gap: iOS is not wired at all.
+          Checksums are in \`SHA256SUMS\`, and \`ui.png\` is a screenshot of the
+          desktop build this release was cut from. Known gap: iOS is not wired
+          at all.
           EOF
           gh release create "$tag" dist/* \
             --target "$GITHUB_SHA" \
             --prerelease \
             --title "Preview $sha (build ${{ github.run_number }})" \
             --notes-file notes.md
+          gh release upload "$tag" screenshot/ui.png --clobber
 
       # Stable download URL for the README: /releases/download/preview/install.sh
       - name: Republish under the rolling preview tag
@@ -147,3 +150,4 @@ jobs:
             --prerelease \
             --title "Rolling preview ($sha)" \
             --notes-file notes.md
+          gh release upload preview screenshot/ui.png --clobber
