@@ -93,6 +93,22 @@ jobs:
             "INSERT INTO preferences (id, data_json) VALUES (1, '{\"theme\":\"dark\"}') ON CONFLICT(id) DO UPDATE SET data_json = excluded.data_json;"
           shoot ui-dark ui-dark-sheet
 
+          sqlite3 /tmp/shot/Github_Trend/github-trend.db \
+            "INSERT INTO preferences (id, data_json) VALUES (1, '{\"theme\":\"black\",\"accent\":\"#7C5CFF\"}') ON CONFLICT(id) DO UPDATE SET data_json = excluded.data_json;"
+          shoot ui-black ui-black-sheet
+
+          # Settings and the theme editor, still on the black theme.
+          $app >/tmp/app.log 2>&1 &
+          pid=$!
+          sleep 22
+          xdotool mousemove 1255 94 click 1 || true
+          sleep 3
+          import -window root screenshot/ui-settings.png || true
+          xdotool mousemove 545 300 click 1 || true
+          sleep 3
+          import -window root screenshot/ui-theme-editor.png || true
+          kill $pid 2>/dev/null || true
+
           ls -l screenshot/ || tail -30 /tmp/app.log
 
       # Kept out of dist/ so the screenshot never ships as a release asset.

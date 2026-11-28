@@ -22,8 +22,10 @@ Desktop and mobile client for GitHub Trending. Rust core, Compose Multiplatform 
   repositories and cached an hour (two REST requests per repository when signed out)
 - Detail sheet per repository: language breakdown with percentages and sizes, every
   counter as a tile, topics, and the star/watch/hide actions
-- Settings: system/dark/light theme, auto-refresh and its interval, remember the last
-  period, and the cache with its entry counts and a way to empty each table
+- Themes: system, light, dark and a true-black OLED palette, plus a theme editor with
+  eight accents, a custom hex field and a live preview of the feed
+- Settings: auto-refresh and its interval, remember the last period, and the cache
+  with its entry counts and a way to empty each table
 - Instant paint from the local SQLite cache, then refresh in the background
 - Honest source badge: live, cached, or offline copy when the network fails
 - Adaptive layout: side rail on wide windows, stacked filters on phones
