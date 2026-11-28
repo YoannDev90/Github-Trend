@@ -255,6 +255,38 @@ impl Db {
         Ok(())
     }
 
+    pub fn dismiss(&self, slug: &str) -> Result<(), CoreError> {
+        let conn = self.lock();
+        conn.execute(
+            "INSERT INTO dismissed_repos (slug) VALUES (?1) ON CONFLICT(slug) DO NOTHING",
+            params![slug],
+        )?;
+        Ok(())
+    }
+
+    pub fn restore(&self, slug: &str) -> Result<(), CoreError> {
+        let conn = self.lock();
+        conn.execute("DELETE FROM dismissed_repos WHERE slug = ?1", params![slug])?;
+        Ok(())
+    }
+
+    pub fn clear_dismissed(&self) -> Result<u64, CoreError> {
+        let conn = self.lock();
+        Ok(conn.execute("DELETE FROM dismissed_repos", [])? as u64)
+    }
+
+    pub fn dismissed_slugs(&self) -> Result<std::collections::HashSet<String>, CoreError> {
+        let conn = self.lock();
+        let mut statement = conn.prepare("SELECT slug FROM dismissed_repos")?;
+        let rows = statement.query_map([], |row| row.get::<_, String>(0))?;
+
+        let mut slugs = std::collections::HashSet::new();
+        for slug in rows {
+            slugs.insert(slug?);
+        }
+        Ok(slugs)
+    }
+
     pub fn clear(&self, table: CacheTable) -> Result<u64, CoreError> {
         let conn = self.lock();
         Ok(conn.execute(&format!("DELETE FROM {}", table.as_str()), [])? as u64)
@@ -350,6 +382,23 @@ mod tests {
             db.trending_json_allow_expired("key").unwrap().as_deref(),
             Some("payload")
         );
+    }
+
+    #[test]
+    fn dismissed_repositories_are_hidden_until_restored() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Db::open(&dir.path().join("test.db")).unwrap();
+
+        db.dismiss("a/b").unwrap();
+        db.dismiss("a/b").unwrap();
+        assert!(db.dismissed_slugs().unwrap().contains("a/b"));
+
+        db.restore("a/b").unwrap();
+        assert!(db.dismissed_slugs().unwrap().is_empty());
+
+        db.dismiss("c/d").unwrap();
+        assert_eq!(db.clear_dismissed().unwrap(), 1);
+        assert!(db.dismissed_slugs().unwrap().is_empty());
     }
 
     #[test]

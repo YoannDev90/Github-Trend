@@ -747,6 +747,10 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_clear_cache(
     ): Int
+    external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_dismiss_repo(
+    ): Int
+    external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_dismissed_repos(
+    ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_fetch_trending(
     ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_info(
@@ -756,6 +760,10 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_languages(
     ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_repo_action_state(
+    ): Int
+    external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_restore_all_repos(
+    ): Int
+    external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_restore_repo(
     ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_set_star(
     ): Int
@@ -804,6 +812,10 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_clear_cache(`ptr`: Long,`table`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Long
+    external fun uniffi_gh_trend_core_fn_method_ghtrendcore_dismiss_repo(`ptr`: Long,`fullName`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): Unit
+    external fun uniffi_gh_trend_core_fn_method_ghtrendcore_dismissed_repos(`ptr`: Long,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_fetch_trending(`ptr`: Long,`since`: RustBuffer.ByValue,`language`: RustBuffer.ByValue,`force`: Byte,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_info(`ptr`: Long,uniffi_out_err: Pointer, 
@@ -814,6 +826,10 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_repo_action_state(`ptr`: Long,`owner`: RustBuffer.ByValue,`name`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_gh_trend_core_fn_method_ghtrendcore_restore_all_repos(`ptr`: Long,uniffi_out_err: Pointer, 
+    ): Long
+    external fun uniffi_gh_trend_core_fn_method_ghtrendcore_restore_repo(`ptr`: Long,`fullName`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): Unit
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_set_star(`ptr`: Long,`owner`: RustBuffer.ByValue,`name`: RustBuffer.ByValue,`starred`: Byte,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_set_watch(`ptr`: Long,`owner`: RustBuffer.ByValue,`name`: RustBuffer.ByValue,`watching`: Byte,uniffi_out_err: Pointer, 
@@ -958,6 +974,12 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_clear_cache() and 0xFFFF) != 30285) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_dismiss_repo() and 0xFFFF) != 31524) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_dismissed_repos() and 0xFFFF) != 17743) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_fetch_trending() and 0xFFFF) != 36830) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -971,6 +993,12 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_repo_action_state() and 0xFFFF) != 39294) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_restore_all_repos() and 0xFFFF) != 4166) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_restore_repo() and 0xFFFF) != 48117) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_set_star() and 0xFFFF) != 57803) {
@@ -1399,6 +1427,14 @@ public interface GhTrendCoreInterface {
     fun `clearCache`(`table`: CacheTable): kotlin.ULong
     
     /**
+     * Hiding is local: the feed stays complete in the cache, the filter is
+     * applied on the way out.
+     */
+    fun `dismissRepo`(`fullName`: kotlin.String)
+    
+    fun `dismissedRepos`(): List<kotlin.String>
+    
+    /**
      * Fetches trending repositories. With `force = false` a fresh cache wins;
      * on network failure an expired cache is served instead of an error.
      */
@@ -1414,6 +1450,10 @@ public interface GhTrendCoreInterface {
     fun `languages`(`force`: kotlin.Boolean): List<kotlin.String>
     
     fun `repoActionState`(`owner`: kotlin.String, `name`: kotlin.String): RepoActionState
+    
+    fun `restoreAllRepos`(): kotlin.ULong
+    
+    fun `restoreRepo`(`fullName`: kotlin.String)
     
     fun `setStar`(`owner`: kotlin.String, `name`: kotlin.String, `starred`: kotlin.Boolean): RepoActionState
     
@@ -1658,6 +1698,37 @@ open class GhTrendCore: Disposable, AutoCloseable, GhTrendCoreInterface
 
     
     /**
+     * Hiding is local: the feed stays complete in the cache, the filter is
+     * applied on the way out.
+     */
+    @Throws(CoreException::class)override fun `dismissRepo`(`fullName`: kotlin.String)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.uniffi_gh_trend_core_fn_method_ghtrendcore_dismiss_repo(
+        it,
+        
+        FfiConverterString.lower(`fullName`),_status)
+}
+    }
+    
+    
+
+    override fun `dismissedRepos`(): List<kotlin.String> {
+            return FfiConverterSequenceString.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_gh_trend_core_fn_method_ghtrendcore_dismissed_repos(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
      * Fetches trending repositories. With `force = false` a fresh cache wins;
      * on network failure an expired cache is served instead of an error.
      */
@@ -1736,6 +1807,34 @@ open class GhTrendCore: Disposable, AutoCloseable, GhTrendCoreInterface
     }
     )
     }
+    
+
+    
+    @Throws(CoreException::class)override fun `restoreAllRepos`(): kotlin.ULong {
+            return FfiConverterULong.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.uniffi_gh_trend_core_fn_method_ghtrendcore_restore_all_repos(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(CoreException::class)override fun `restoreRepo`(`fullName`: kotlin.String)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.uniffi_gh_trend_core_fn_method_ghtrendcore_restore_repo(
+        it,
+        
+        FfiConverterString.lower(`fullName`),_status)
+}
+    }
+    
     
 
     

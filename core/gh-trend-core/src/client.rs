@@ -84,14 +84,16 @@ impl GhTrendCore {
         language: Option<String>,
         force: bool,
     ) -> Result<TrendingResult, CoreError> {
-        trending::fetch(
+        let mut result = trending::fetch(
             &self.db,
             &self.http,
             &self.config,
             since.as_deref(),
             language.as_deref(),
             force,
-        )
+        )?;
+        self.hide_dismissed(&mut result.repos)?;
+        Ok(result)
     }
 
     /// Instant, offline-friendly read of whatever is in the database, even if
@@ -101,12 +103,43 @@ impl GhTrendCore {
         since: Option<String>,
         language: Option<String>,
     ) -> Result<Vec<TrendingRepo>, CoreError> {
-        trending::cached(
+        let mut repos = trending::cached(
             &self.db,
             &self.config,
             since.as_deref(),
             language.as_deref(),
-        )
+        )?;
+        self.hide_dismissed(&mut repos)?;
+        Ok(repos)
+    }
+
+    // ── Hidden repositories ─────────────────────────────────────────────────
+
+    /// Hiding is local: the feed stays complete in the cache, the filter is
+    /// applied on the way out.
+    pub fn dismiss_repo(&self, full_name: String) -> Result<(), CoreError> {
+        self.db.dismiss(&full_name)?;
+        tracing::info!(repo = %full_name, "repository hidden");
+        Ok(())
+    }
+
+    pub fn restore_repo(&self, full_name: String) -> Result<(), CoreError> {
+        self.db.restore(&full_name)?;
+        Ok(())
+    }
+
+    pub fn restore_all_repos(&self) -> Result<u64, CoreError> {
+        self.db.clear_dismissed()
+    }
+
+    pub fn dismissed_repos(&self) -> Vec<String> {
+        let mut slugs: Vec<String> = self
+            .db
+            .dismissed_slugs()
+            .map(|set| set.into_iter().collect())
+            .unwrap_or_default();
+        slugs.sort();
+        slugs
     }
 
     pub fn language_colors(&self, force: bool) -> Result<Vec<LanguageColor>, CoreError> {
@@ -191,6 +224,17 @@ impl GhTrendCore {
 
     pub fn cache_stats(&self) -> Result<CacheStats, CoreError> {
         self.db.stats()
+    }
+}
+
+impl GhTrendCore {
+    fn hide_dismissed(&self, repos: &mut Vec<TrendingRepo>) -> Result<(), CoreError> {
+        let dismissed = self.db.dismissed_slugs()?;
+        if dismissed.is_empty() {
+            return Ok(());
+        }
+        repos.retain(|repo| !dismissed.contains(&repo.full_name));
+        Ok(())
     }
 }
 
