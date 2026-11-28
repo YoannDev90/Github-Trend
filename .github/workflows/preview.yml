@@ -97,7 +97,7 @@ jobs:
             "INSERT INTO preferences (id, data_json) VALUES (1, '{\"theme\":\"black\",\"accent\":\"#7C5CFF\"}') ON CONFLICT(id) DO UPDATE SET data_json = excluded.data_json;"
           shoot ui-black ui-black-sheet
 
-          # Settings, the theme editor, the log viewer and the compact feed.
+          # Settings and the theme editor, still on the black theme.
           $app >/tmp/app.log 2>&1 &
           pid=$!
           sleep 22
@@ -108,14 +108,19 @@ jobs:
           xdotool mousemove 470 340 click 1 || true
           sleep 3
           import -window root screenshot/ui-theme-editor.png || true
-          # Escape closes the editor, leaving the settings dialog open.
-          xdotool key Escape || true
+          kill $pid 2>/dev/null || true
           sleep 2
-          # Scroll to the journals, the cache lifetimes and the network timings.
+
+          # Either dialog can close the other, so the log viewer gets its own
+          # run: gear, scroll to the journals, then the log path row.
+          $app >/tmp/app.log 2>&1 &
+          pid=$!
+          sleep 20
+          xdotool mousemove 1255 94 click 1 || true
+          sleep 3
           xdotool mousemove 720 600 click --repeat 6 5 || true
           sleep 2
           import -window root screenshot/ui-settings-more.png || true
-          # "View the log" sits on the log path row, which the scroll brought up.
           xdotool mousemove 861 427 click 1 || true
           sleep 4
           import -window root screenshot/ui-log.png || true
