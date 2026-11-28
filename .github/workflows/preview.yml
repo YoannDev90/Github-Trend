@@ -104,7 +104,8 @@ jobs:
           xdotool mousemove 1255 94 click 1 || true
           sleep 3
           import -window root screenshot/ui-settings.png || true
-          xdotool mousemove 545 300 click 1 || true
+          # The "Edit theme…" link sits just under the appearance chips.
+          xdotool mousemove 470 340 click 1 || true
           sleep 3
           import -window root screenshot/ui-theme-editor.png || true
           kill $pid 2>/dev/null || true
