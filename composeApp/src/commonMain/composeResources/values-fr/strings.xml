@@ -22,4 +22,19 @@
     <string name="repo_count">%1$d dépôts</string>
     <string name="no_results">Aucun dépôt ne correspond à cette recherche.</string>
     <string name="boot_failed">Le noyau natif n\'a pas pu démarrer. Vérifiez le dossier de base de données et la bibliothèque embarquée.</string>
+    <string name="sign_in">Se connecter</string>
+    <string name="sign_out">Se déconnecter</string>
+    <string name="device_code_title">Connexion à GitHub</string>
+    <string name="device_code_body">Ouvre la page GitHub et saisis ce code. L\'application se connecte toute seule dès que tu valides.</string>
+    <string name="copy_code">Copier le code</string>
+    <string name="open_browser">Ouvrir la page</string>
+    <string name="waiting_approval">En attente de validation…</string>
+    <string name="cancel">Annuler</string>
+    <string name="star">Mettre une étoile</string>
+    <string name="unstar">Retirer l\'étoile</string>
+    <string name="watch">Suivre</string>
+    <string name="unwatch">Ne plus suivre</string>
+    <string name="signed_in_as">Connecté en tant que %1$s</string>
+    <string name="dismiss">Masquer</string>
+    <string name="restore">Réafficher</string>
 </resources>

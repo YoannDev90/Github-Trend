@@ -105,3 +105,48 @@ fun OpenGlyph(tint: Color, modifier: Modifier = Modifier.size(14.dp)) {
         drawLine(tint, Offset(size.width * 0.95f, size.height * 0.05f), Offset(size.width * 0.95f, size.height * 0.34f), stroke, StrokeCap.Round)
     }
 }
+
+@Composable
+fun EyeGlyph(tint: Color, modifier: Modifier = Modifier.size(16.dp)) {
+    Canvas(modifier) {
+        val stroke = size.minDimension * 0.1f
+        val eye = Path().apply {
+            moveTo(size.width * 0.05f, size.height * 0.5f)
+            cubicTo(
+                size.width * 0.3f, size.height * 0.12f,
+                size.width * 0.7f, size.height * 0.12f,
+                size.width * 0.95f, size.height * 0.5f,
+            )
+            cubicTo(
+                size.width * 0.7f, size.height * 0.88f,
+                size.width * 0.3f, size.height * 0.88f,
+                size.width * 0.05f, size.height * 0.5f,
+            )
+            close()
+        }
+        drawPath(eye, tint, style = Stroke(stroke))
+        drawCircle(tint, size.minDimension * 0.14f, Offset(size.width * 0.5f, size.height * 0.5f))
+    }
+}
+
+@Composable
+fun GlyphUser(tint: Color, modifier: Modifier = Modifier.size(16.dp)) {
+    Canvas(modifier) {
+        val stroke = size.minDimension * 0.1f
+        drawCircle(
+            tint,
+            size.minDimension * 0.19f,
+            Offset(size.width * 0.5f, size.height * 0.3f),
+            style = Stroke(stroke),
+        )
+        drawArc(
+            color = tint,
+            startAngle = 200f,
+            sweepAngle = 140f,
+            useCenter = false,
+            topLeft = Offset(size.width * 0.14f, size.height * 0.42f),
+            size = Size(size.width * 0.72f, size.height * 0.78f),
+            style = Stroke(stroke),
+        )
+    }
+}

@@ -22,4 +22,19 @@
     <string name="repo_count">%1$d repositories</string>
     <string name="no_results">No repository matches this search.</string>
     <string name="boot_failed">The native core could not start. Check the database folder and the bundled library.</string>
+    <string name="sign_in">Sign in</string>
+    <string name="sign_out">Sign out</string>
+    <string name="device_code_title">Sign in to GitHub</string>
+    <string name="device_code_body">Open the GitHub page and type this code. The app signs in on its own once you approve.</string>
+    <string name="copy_code">Copy the code</string>
+    <string name="open_browser">Open the page</string>
+    <string name="waiting_approval">Waiting for approval…</string>
+    <string name="cancel">Cancel</string>
+    <string name="star">Star</string>
+    <string name="unstar">Remove the star</string>
+    <string name="watch">Watch</string>
+    <string name="unwatch">Stop watching</string>
+    <string name="signed_in_as">Signed in as %1$s</string>
+    <string name="dismiss">Hide</string>
+    <string name="restore">Show again</string>
 </resources>
