@@ -12,9 +12,10 @@ pub struct RepoDetails {
     pub full_name: String,
     pub license: Option<String>,
     pub topics: Vec<String>,
-    /// Age of the last push, so the UI can say "updated 3 hours ago" without
-    /// owning a clock of its own.
-    pub updated_seconds_ago: u64,
+    /// Age of the last push. `updated_at` cannot be used for this: starring a
+    /// repository moves it. The UI says "updated 3 hours ago" from this value
+    /// without owning a clock of its own.
+    pub last_push_seconds_ago: u64,
     pub stars: u64,
     pub forks: u64,
     pub archived: bool,
@@ -60,9 +61,10 @@ pub fn fetch(
 }
 
 fn parse_details(payload: &Value, owner: &str, name: &str) -> Result<RepoDetails, CoreError> {
-    let updated_at = payload
-        .get("updated_at")
+    let pushed_at = payload
+        .get("pushed_at")
         .and_then(Value::as_str)
+        .or_else(|| payload.get("updated_at").and_then(Value::as_str))
         .unwrap_or_default();
 
     Ok(RepoDetails {
@@ -89,7 +91,7 @@ fn parse_details(payload: &Value, owner: &str, name: &str) -> Result<RepoDetails
                     .collect()
             })
             .unwrap_or_default(),
-        updated_seconds_ago: seconds_ago(updated_at),
+        last_push_seconds_ago: seconds_ago(pushed_at),
         stars: payload
             .get("stargazers_count")
             .and_then(Value::as_u64)
@@ -170,7 +172,8 @@ mod tests {
             "full_name": "rust-lang/rust",
             "license": { "spdx_id": "MIT", "name": "MIT License" },
             "topics": ["rust", "compiler", "language"],
-            "updated_at": "2025-11-20T10:00:00Z",
+            "pushed_at": "2025-11-20T10:00:00Z",
+            "updated_at": "2025-11-28T16:00:00Z",
             "stargazers_count": 100_000,
             "forks_count": 13_000,
             "archived": false
@@ -181,6 +184,7 @@ mod tests {
         assert_eq!(details.license.as_deref(), Some("MIT"));
         assert_eq!(details.topics, ["rust", "compiler", "language"]);
         assert_eq!(details.stars, 100_000);
+        assert!(details.last_push_seconds_ago > 0, "pushed_at wins over updated_at");
         assert!(!details.archived);
     }
 
@@ -215,7 +219,7 @@ mod tests {
             full_name: "a/b".into(),
             license: Some("MIT".into()),
             topics: vec!["rust".into()],
-            updated_seconds_ago: 3_600,
+            last_push_seconds_ago: 3_600,
             stars: 10,
             forks: 2,
             archived: false,
@@ -226,6 +230,6 @@ mod tests {
         let cached: RepoDetails =
             serde_json::from_str(&db.repo_details_json("a", "b").unwrap().unwrap()).unwrap();
         assert_eq!(cached.topics, ["rust"]);
-        assert_eq!(cached.updated_seconds_ago, 3_600);
+        assert_eq!(cached.last_push_seconds_ago, 3_600);
     }
 }

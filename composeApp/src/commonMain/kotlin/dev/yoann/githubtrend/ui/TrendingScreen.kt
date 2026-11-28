@@ -728,7 +728,7 @@ private fun RepoCard(
                         Spacer(Modifier.width(12.dp))
                     }
 
-                    details?.let { updatedLabel(it.updatedSecondsAgo) }?.let { label ->
+                    details?.let { updatedLabel(it.lastPushSecondsAgo) }?.let { label ->
                         Text(
                             label,
                             style = MaterialTheme.typography.labelSmall,

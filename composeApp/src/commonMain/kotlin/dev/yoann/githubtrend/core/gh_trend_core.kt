@@ -2462,10 +2462,11 @@ data class RepoDetails (
     val `topics`: List<kotlin.String>
     , 
     /**
-     * Age of the last push, so the UI can say "updated 3 hours ago" without
-     * owning a clock of its own.
+     * Age of the last push. `updated_at` cannot be used for this: starring a
+     * repository moves it. The UI says "updated 3 hours ago" from this value
+     * without owning a clock of its own.
      */
-    val `updatedSecondsAgo`: kotlin.ULong
+    val `lastPushSecondsAgo`: kotlin.ULong
     , 
     val `stars`: kotlin.ULong
     , 
@@ -2502,7 +2503,7 @@ public object FfiConverterTypeRepoDetails: FfiConverterRustBuffer<RepoDetails> {
             FfiConverterString.allocationSize(value.`fullName`) +
             FfiConverterOptionalString.allocationSize(value.`license`) +
             FfiConverterSequenceString.allocationSize(value.`topics`) +
-            FfiConverterULong.allocationSize(value.`updatedSecondsAgo`) +
+            FfiConverterULong.allocationSize(value.`lastPushSecondsAgo`) +
             FfiConverterULong.allocationSize(value.`stars`) +
             FfiConverterULong.allocationSize(value.`forks`) +
             FfiConverterBoolean.allocationSize(value.`archived`)
@@ -2512,7 +2513,7 @@ public object FfiConverterTypeRepoDetails: FfiConverterRustBuffer<RepoDetails> {
             FfiConverterString.write(value.`fullName`, buf)
             FfiConverterOptionalString.write(value.`license`, buf)
             FfiConverterSequenceString.write(value.`topics`, buf)
-            FfiConverterULong.write(value.`updatedSecondsAgo`, buf)
+            FfiConverterULong.write(value.`lastPushSecondsAgo`, buf)
             FfiConverterULong.write(value.`stars`, buf)
             FfiConverterULong.write(value.`forks`, buf)
             FfiConverterBoolean.write(value.`archived`, buf)
