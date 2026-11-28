@@ -759,6 +759,10 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_languages(
     ): Int
+    external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_log_file(
+    ): Int
+    external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_log_tail(
+    ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_preferences(
     ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_repo_action_state(
@@ -829,6 +833,10 @@ internal object UniffiLib {
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_language_colors(`ptr`: Long,`force`: Byte,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_languages(`ptr`: Long,`force`: Byte,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_gh_trend_core_fn_method_ghtrendcore_log_file(`ptr`: Long,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_gh_trend_core_fn_method_ghtrendcore_log_tail(`ptr`: Long,`lines`: Int,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_preferences(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -1004,6 +1012,12 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_languages() and 0xFFFF) != 23291) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_log_file() and 0xFFFF) != 55606) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_log_tail() and 0xFFFF) != 41980) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_preferences() and 0xFFFF) != 488) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1019,7 +1033,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_restore_repo() and 0xFFFF) != 48117) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_save_preferences() and 0xFFFF) != 51730) {
+    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_save_preferences() and 0xFFFF) != 45891) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_set_star() and 0xFFFF) != 57803) {
@@ -1516,6 +1530,16 @@ public interface GhTrendCoreInterface {
      */
     fun `languages`(`force`: kotlin.Boolean): List<kotlin.String>
     
+    /**
+     * Path of the current log file, for the "open folder" affordance.
+     */
+    fun `logFile`(): kotlin.String
+    
+    /**
+     * The last lines of today's log file, oldest first.
+     */
+    fun `logTail`(`lines`: kotlin.UInt): kotlin.String
+    
     fun `preferences`(): Preferences
     
     fun `repoActionState`(`owner`: kotlin.String, `name`: kotlin.String): RepoActionState
@@ -1535,6 +1559,10 @@ public interface GhTrendCoreInterface {
     
     /**
      * Saves and returns the repaired copy, which is what the UI should show.
+     *
+     * The core then applies the new values immediately: log level, network
+     * policy, cache lifetimes and the enrichment budget all take effect
+     * without restarting the app.
      */
     fun `savePreferences`(`preferences`: Preferences): Preferences
     
@@ -1877,6 +1905,39 @@ open class GhTrendCore: Disposable, AutoCloseable, GhTrendCoreInterface
     
 
     
+    /**
+     * Path of the current log file, for the "open folder" affordance.
+     */override fun `logFile`(): kotlin.String {
+            return FfiConverterString.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_gh_trend_core_fn_method_ghtrendcore_log_file(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The last lines of today's log file, oldest first.
+     */override fun `logTail`(`lines`: kotlin.UInt): kotlin.String {
+            return FfiConverterString.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_gh_trend_core_fn_method_ghtrendcore_log_tail(
+        it,
+        
+        FfiConverterUInt.lower(`lines`),_status)
+}
+    }
+    )
+    }
+    
+
+    
     @Throws(CoreException::class)override fun `preferences`(): Preferences {
             return FfiConverterTypePreferences.lift(
     callWithHandle {
@@ -1960,6 +2021,10 @@ open class GhTrendCore: Disposable, AutoCloseable, GhTrendCoreInterface
     
     /**
      * Saves and returns the repaired copy, which is what the UI should show.
+     *
+     * The core then applies the new values immediately: log level, network
+     * policy, cache lifetimes and the enrichment budget all take effect
+     * without restarting the app.
      */
     @Throws(CoreException::class)override fun `savePreferences`(`preferences`: Preferences): Preferences {
             return FfiConverterTypePreferences.lift(
@@ -2220,6 +2285,11 @@ data class CoreInfo (
     , 
     val `logDirectory`: kotlin.String
     , 
+    /**
+     * The file the log viewer reads; empty until the first line is written.
+     */
+    val `logFile`: kotlin.String
+    , 
     val `trendingUrl`: kotlin.String
     , 
     val `databaseSchema`: kotlin.String
@@ -2245,6 +2315,7 @@ public object FfiConverterTypeCoreInfo: FfiConverterRustBuffer<CoreInfo> {
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
         )
     }
 
@@ -2253,6 +2324,7 @@ public object FfiConverterTypeCoreInfo: FfiConverterRustBuffer<CoreInfo> {
             FfiConverterString.allocationSize(value.`dataDir`) +
             FfiConverterString.allocationSize(value.`databasePath`) +
             FfiConverterString.allocationSize(value.`logDirectory`) +
+            FfiConverterString.allocationSize(value.`logFile`) +
             FfiConverterString.allocationSize(value.`trendingUrl`) +
             FfiConverterString.allocationSize(value.`databaseSchema`)
     )
@@ -2262,6 +2334,7 @@ public object FfiConverterTypeCoreInfo: FfiConverterRustBuffer<CoreInfo> {
             FfiConverterString.write(value.`dataDir`, buf)
             FfiConverterString.write(value.`databasePath`, buf)
             FfiConverterString.write(value.`logDirectory`, buf)
+            FfiConverterString.write(value.`logFile`, buf)
             FfiConverterString.write(value.`trendingUrl`, buf)
             FfiConverterString.write(value.`databaseSchema`, buf)
     }
@@ -2452,6 +2525,36 @@ data class Preferences (
      * Empty means every language.
      */
     val `lastLanguages`: List<kotlin.String>
+    , 
+    /**
+     * `comfortable` or `compact` rows.
+     */
+    val `density`: kotlin.String
+    , 
+    val `showAvatars`: kotlin.Boolean
+    , 
+    /**
+     * The stacked language bar under each repository.
+     */
+    val `showLanguageMix`: kotlin.Boolean
+    , 
+    /**
+     * How many rows get the batched GraphQL enrichment; 0 disables it.
+     */
+    val `enrichmentLimit`: kotlin.UInt
+    , 
+    val `trendingCacheHours`: kotlin.UInt
+    , 
+    val `detailsCacheHours`: kotlin.UInt
+    , 
+    val `requestTimeoutSeconds`: kotlin.UInt
+    , 
+    val `maxRetries`: kotlin.UInt
+    , 
+    /**
+     * `error`, `warn`, `info`, `debug` or `trace`.
+     */
+    val `logLevel`: kotlin.String
     
 ){
     
@@ -2475,6 +2578,15 @@ public object FfiConverterTypePreferences: FfiConverterRustBuffer<Preferences> {
             FfiConverterBoolean.read(buf),
             FfiConverterString.read(buf),
             FfiConverterSequenceString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterString.read(buf),
         )
     }
 
@@ -2485,7 +2597,16 @@ public object FfiConverterTypePreferences: FfiConverterRustBuffer<Preferences> {
             FfiConverterUInt.allocationSize(value.`autoRefreshMinutes`) +
             FfiConverterBoolean.allocationSize(value.`rememberPeriod`) +
             FfiConverterString.allocationSize(value.`lastPeriod`) +
-            FfiConverterSequenceString.allocationSize(value.`lastLanguages`)
+            FfiConverterSequenceString.allocationSize(value.`lastLanguages`) +
+            FfiConverterString.allocationSize(value.`density`) +
+            FfiConverterBoolean.allocationSize(value.`showAvatars`) +
+            FfiConverterBoolean.allocationSize(value.`showLanguageMix`) +
+            FfiConverterUInt.allocationSize(value.`enrichmentLimit`) +
+            FfiConverterUInt.allocationSize(value.`trendingCacheHours`) +
+            FfiConverterUInt.allocationSize(value.`detailsCacheHours`) +
+            FfiConverterUInt.allocationSize(value.`requestTimeoutSeconds`) +
+            FfiConverterUInt.allocationSize(value.`maxRetries`) +
+            FfiConverterString.allocationSize(value.`logLevel`)
     )
 
     override fun write(value: Preferences, buf: ByteBuffer) {
@@ -2496,6 +2617,15 @@ public object FfiConverterTypePreferences: FfiConverterRustBuffer<Preferences> {
             FfiConverterBoolean.write(value.`rememberPeriod`, buf)
             FfiConverterString.write(value.`lastPeriod`, buf)
             FfiConverterSequenceString.write(value.`lastLanguages`, buf)
+            FfiConverterString.write(value.`density`, buf)
+            FfiConverterBoolean.write(value.`showAvatars`, buf)
+            FfiConverterBoolean.write(value.`showLanguageMix`, buf)
+            FfiConverterUInt.write(value.`enrichmentLimit`, buf)
+            FfiConverterUInt.write(value.`trendingCacheHours`, buf)
+            FfiConverterUInt.write(value.`detailsCacheHours`, buf)
+            FfiConverterUInt.write(value.`requestTimeoutSeconds`, buf)
+            FfiConverterUInt.write(value.`maxRetries`, buf)
+            FfiConverterString.write(value.`logLevel`, buf)
     }
 }
 

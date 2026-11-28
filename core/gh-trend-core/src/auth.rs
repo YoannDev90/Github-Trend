@@ -55,8 +55,15 @@ pub fn begin(http: &Http, config: &Config) -> Result<DeviceCode, CoreError> {
         ("client_id", config.github.client_id.clone()),
         ("scope", config.github.scope_public.clone()),
     ];
+    tracing::info!("starting the device-flow sign-in");
     let payload = http.post_form(&config.github.device_code_endpoint, &form)?;
-    parse_device_code(&payload)
+    let code = parse_device_code(&payload)?;
+    tracing::debug!(
+        interval_seconds = code.interval_seconds,
+        expires_in = code.expires_in_seconds,
+        "device code obtained"
+    );
+    Ok(code)
 }
 
 /// Polls until the user approves, denies, or the code expires. Blocking: the

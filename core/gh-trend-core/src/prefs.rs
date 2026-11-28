@@ -5,6 +5,8 @@ use crate::error::CoreError;
 
 pub const THEMES: [&str; 4] = ["system", "light", "dark", "black"];
 pub const PERIODS: [&str; 4] = ["daily", "weekly", "monthly", "all"];
+pub const DENSITIES: [&str; 2] = ["comfortable", "compact"];
+pub const LOG_LEVELS: [&str; 5] = ["error", "warn", "info", "debug", "trace"];
 
 /// User preferences, stored as one JSON row.
 ///
@@ -25,6 +27,27 @@ pub struct Preferences {
     pub last_period: String,
     /// Empty means every language.
     pub last_languages: Vec<String>,
+
+    // ── Feed ────────────────────────────────────────────────────────────────
+    /// `comfortable` or `compact` rows.
+    pub density: String,
+    pub show_avatars: bool,
+    /// The stacked language bar under each repository.
+    pub show_language_mix: bool,
+    /// How many rows get the batched GraphQL enrichment; 0 disables it.
+    pub enrichment_limit: u32,
+
+    // ── Cache ───────────────────────────────────────────────────────────────
+    pub trending_cache_hours: u32,
+    pub details_cache_hours: u32,
+
+    // ── Network ─────────────────────────────────────────────────────────────
+    pub request_timeout_seconds: u32,
+    pub max_retries: u32,
+
+    // ── Diagnostics ─────────────────────────────────────────────────────────
+    /// `error`, `warn`, `info`, `debug` or `trace`.
+    pub log_level: String,
 }
 
 impl Default for Preferences {
@@ -37,6 +60,15 @@ impl Default for Preferences {
             remember_period: true,
             last_period: "daily".to_string(),
             last_languages: Vec::new(),
+            density: "comfortable".to_string(),
+            show_avatars: true,
+            show_language_mix: true,
+            enrichment_limit: 20,
+            trending_cache_hours: 3,
+            details_cache_hours: 6,
+            request_timeout_seconds: 20,
+            max_retries: 2,
+            log_level: "info".to_string(),
         }
     }
 }
@@ -61,6 +93,18 @@ impl Preferences {
             self.last_period = "daily".to_string();
         }
         self.auto_refresh_minutes = self.auto_refresh_minutes.clamp(5, 180);
+        if !DENSITIES.contains(&self.density.as_str()) {
+            self.density = "comfortable".to_string();
+        }
+        if !LOG_LEVELS.contains(&self.log_level.as_str()) {
+            self.log_level = "info".to_string();
+        }
+        // 0 disables enrichment on purpose, so it is a legal value here.
+        self.enrichment_limit = self.enrichment_limit.min(40);
+        self.trending_cache_hours = self.trending_cache_hours.clamp(1, 168);
+        self.details_cache_hours = self.details_cache_hours.clamp(1, 168);
+        self.request_timeout_seconds = self.request_timeout_seconds.clamp(5, 120);
+        self.max_retries = self.max_retries.min(5);
 
         let mut seen: Vec<String> = Vec::with_capacity(self.last_languages.len());
         for language in self.last_languages.drain(..) {
@@ -122,6 +166,7 @@ mod tests {
                 remember_period: false,
                 last_period: "weekly".into(),
                 last_languages: vec!["Rust".into(), "Go".into()],
+                ..Preferences::default()
             },
         )
         .unwrap();
@@ -174,5 +219,51 @@ mod tests {
         assert_eq!(normalise_accent(Some("#GGGGGG".into())), None);
         assert_eq!(normalise_accent(Some("red".into())), None);
         assert_eq!(normalise_accent(None), None);
+    }
+
+    #[test]
+    fn every_tunable_is_clamped_into_its_range() {
+        let clean = Preferences {
+            density: "cozy".into(),
+            log_level: "verbose".into(),
+            enrichment_limit: 900,
+            trending_cache_hours: 0,
+            details_cache_hours: 9_999,
+            request_timeout_seconds: 1,
+            max_retries: 42,
+            auto_refresh_minutes: 1,
+            ..Preferences::default()
+        }
+        .sanitised();
+
+        assert_eq!(clean.density, "comfortable", "an unknown density falls back");
+        assert_eq!(clean.log_level, "info", "an unknown level falls back");
+        assert_eq!(clean.enrichment_limit, 40);
+        assert_eq!(clean.trending_cache_hours, 1);
+        assert_eq!(clean.details_cache_hours, 168);
+        assert_eq!(clean.request_timeout_seconds, 5);
+        assert_eq!(clean.max_retries, 5);
+        assert_eq!(clean.auto_refresh_minutes, 5);
+    }
+
+    #[test]
+    fn zero_enrichment_is_legal_because_it_means_off() {
+        let clean = Preferences { enrichment_limit: 0, ..Preferences::default() }.sanitised();
+        assert_eq!(clean.enrichment_limit, 0);
+    }
+
+    #[test]
+    fn older_stored_preferences_gain_the_new_defaults() {
+        let (_dir, db) = database();
+        // A row written by the previous version: no density, no log level.
+        db.put_preferences(r#"{"theme":"dark","autoRefresh":true,"autoRefreshMinutes":30}"#)
+            .unwrap();
+
+        let loaded = load(&db).unwrap();
+        assert_eq!(loaded.theme, "dark");
+        assert_eq!(loaded.auto_refresh_minutes, 30);
+        assert_eq!(loaded.density, "comfortable");
+        assert_eq!(loaded.log_level, "info");
+        assert_eq!(loaded.enrichment_limit, 20);
     }
 }

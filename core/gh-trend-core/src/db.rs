@@ -38,6 +38,7 @@ impl Db {
         conn.pragma_update(None, "synchronous", "NORMAL")?;
         conn.pragma_update(None, "foreign_keys", "ON")?;
 
+        tracing::debug!(path = %path.display(), "database opened");
         let db = Self {
             conn: Mutex::new(conn),
             path: path.to_path_buf(),

@@ -1,4 +1,5 @@
-use std::time::Duration;
+use std::sync::RwLock;
+use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
@@ -8,6 +9,14 @@ use crate::error::CoreError;
 const ACCEPT: &str = "accept";
 const GITHUB_JSON: &str = "application/vnd.github+json";
 
+/// The knobs the settings dialog can change while the app runs.
+#[derive(Debug, Clone, Copy)]
+pub struct NetworkPolicy {
+    pub max_retries: u32,
+    pub base_backoff: Duration,
+    pub timeout: Duration,
+}
+
 /// Blocking HTTP client with the retry/backoff policy from the config.
 ///
 /// Blocking (rather than async) is deliberate: the Kotlin callers run core
@@ -15,15 +24,13 @@ const GITHUB_JSON: &str = "application/vnd.github+json";
 /// surface synchronous and trivially cancellable by dropping the caller.
 pub struct Http {
     client: reqwest::blocking::Client,
-    max_retries: u32,
-    base_backoff: Duration,
+    policy: RwLock<NetworkPolicy>,
 }
 
 impl Http {
     pub fn new(config: &Config) -> Result<Self, CoreError> {
         let client = reqwest::blocking::Client::builder()
             .user_agent(&config.github.user_agent)
-            .timeout(Duration::from_secs(config.trending.request_timeout_seconds))
             .connect_timeout(Duration::from_secs(config.trending.connect_timeout_seconds))
             .pool_idle_timeout(Duration::from_secs(300))
             .build()
@@ -31,18 +38,42 @@ impl Http {
 
         Ok(Self {
             client,
-            max_retries: config.trending.max_retries,
-            base_backoff: Duration::from_millis(config.trending.base_backoff_milliseconds),
+            policy: RwLock::new(NetworkPolicy {
+                max_retries: config.trending.max_retries,
+                base_backoff: Duration::from_millis(config.trending.base_backoff_milliseconds),
+                timeout: Duration::from_secs(config.trending.request_timeout_seconds),
+            }),
         })
     }
 
+    /// Applies new timeouts and retry budgets without rebuilding the client,
+    /// so the connection pool survives a settings change.
+    pub fn set_policy(&self, policy: NetworkPolicy) {
+        if let Ok(mut held) = self.policy.write() {
+            tracing::info!(
+                timeout_seconds = policy.timeout.as_secs(),
+                max_retries = policy.max_retries,
+                backoff_ms = policy.base_backoff.as_millis() as u64,
+                "network policy updated"
+            );
+            *held = policy;
+        }
+    }
+
+    fn policy(&self) -> NetworkPolicy {
+        match self.policy.read() {
+            Ok(held) => *held,
+            Err(poisoned) => *poisoned.into_inner(),
+        }
+    }
+
     pub fn get_text(&self, url: &str, query: &[(&str, &str)]) -> Result<String, CoreError> {
-        let response = self.execute(url, || self.client.get(url).query(query))?;
+        let response = self.execute("GET", url, || self.client.get(url).query(query))?;
         response.text().map_err(CoreError::network)
     }
 
     pub fn get_json(&self, url: &str, bearer: Option<&str>) -> Result<Value, CoreError> {
-        let response = self.execute(url, || {
+        let response = self.execute("GET", url, || {
             let request = self.client.get(url).header(ACCEPT, GITHUB_JSON);
             with_bearer(request, bearer)
         })?;
@@ -55,7 +86,7 @@ impl Http {
         body: &Value,
         bearer: Option<&str>,
     ) -> Result<Value, CoreError> {
-        let response = self.execute(url, || {
+        let response = self.execute("POST", url, || {
             let request = self
                 .client
                 .post(url)
@@ -68,7 +99,7 @@ impl Http {
 
     /// Form-encoded POST that answers JSON, as the OAuth endpoints do.
     pub fn post_form(&self, url: &str, form: &[(&str, String)]) -> Result<Value, CoreError> {
-        let response = self.execute(url, || {
+        let response = self.execute("POST", url, || {
             self.client
                 .post(url)
                 .header(ACCEPT, "application/json")
@@ -77,58 +108,121 @@ impl Http {
         response.json().map_err(CoreError::parse)
     }
 
-    /// Runs `build` with retries on 429 and 5xx, honouring the backoff policy.
+    /// Runs `build` with retries on 429 and 5xx, honouring the current policy.
     fn execute(
         &self,
+        method: &str,
         url: &str,
         mut build: impl FnMut() -> reqwest::blocking::RequestBuilder,
     ) -> Result<reqwest::blocking::Response, CoreError> {
+        let policy = self.policy();
+        let redacted = redact(url);
+        let started = Instant::now();
         let mut last_error: Option<CoreError> = None;
 
-        for attempt in 0..=self.max_retries {
-            match build().send() {
+        for attempt in 0..=policy.max_retries {
+            match build().timeout(policy.timeout).send() {
                 Ok(response) => {
                     let status = response.status();
+                    let remaining = header(&response, "x-ratelimit-remaining");
+                    let elapsed_ms = started.elapsed().as_millis() as u64;
+
                     if status.is_success() {
+                        tracing::info!(
+                            target: "gh_trend_core::http",
+                            method,
+                            url = %redacted,
+                            status = status.as_u16(),
+                            elapsed_ms,
+                            attempt = attempt + 1,
+                            rate_limit_remaining = remaining.as_deref(),
+                            "request succeeded"
+                        );
                         return Ok(response);
                     }
 
                     let retriable = status.as_u16() == 429 || status.is_server_error();
-                    let snippet = response
+                    let retry_after = header(&response, "retry-after");
+                    let snippet: String = response
                         .text()
                         .unwrap_or_default()
                         .chars()
                         .take(300)
-                        .collect::<String>();
+                        .collect();
                     let error = CoreError::Http {
                         status: status.as_u16(),
-                        detail: snippet,
+                        detail: snippet.clone(),
                     };
 
-                    if !retriable || attempt == self.max_retries {
+                    tracing::warn!(
+                        target: "gh_trend_core::http",
+                        method,
+                        url = %redacted,
+                        status = status.as_u16(),
+                        elapsed_ms,
+                        attempt = attempt + 1,
+                        retriable,
+                        retry_after = retry_after.as_deref(),
+                        body = %snippet,
+                        "request failed"
+                    );
+
+                    if !retriable || attempt == policy.max_retries {
                         return Err(error);
                     }
                     last_error = Some(error);
                 }
                 Err(err) => {
-                    if attempt == self.max_retries {
+                    tracing::warn!(
+                        target: "gh_trend_core::http",
+                        method,
+                        url = %redacted,
+                        elapsed_ms = started.elapsed().as_millis() as u64,
+                        attempt = attempt + 1,
+                        error = %err,
+                        "transport error"
+                    );
+                    if attempt == policy.max_retries {
                         return Err(CoreError::network(err));
                     }
                     last_error = Some(CoreError::network(err));
                 }
             }
 
-            let backoff = self.backoff_for(attempt);
-            tracing::warn!(attempt = attempt + 1, delay_ms = backoff.as_millis() as u64, url, "retrying HTTP request");
+            let backoff = backoff_for(policy, attempt);
+            tracing::warn!(
+                target: "gh_trend_core::http",
+                method = method,
+                url = %redacted,
+                attempt = attempt + 1,
+                delay_ms = backoff.as_millis() as u64,
+                "retrying"
+            );
             std::thread::sleep(backoff);
         }
 
         Err(last_error.unwrap_or_else(|| CoreError::network("request failed")))
     }
+}
 
-    fn backoff_for(&self, attempt: u32) -> Duration {
-        let factor = 1u32 << attempt.min(6);
-        (self.base_backoff * factor).min(Duration::from_secs(30))
+fn header(response: &reqwest::blocking::Response, name: &str) -> Option<String> {
+    response
+        .headers()
+        .get(name)
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_string)
+}
+
+fn backoff_for(policy: NetworkPolicy, attempt: u32) -> Duration {
+    let factor = 1u32 << attempt.min(6);
+    (policy.base_backoff * factor).min(Duration::from_secs(30))
+}
+
+/// Drops the query string, which is where tokens and secrets travel.
+fn redact(url: &str) -> String {
+    match url.split_once('?') {
+        Some((base, _)) => format!("{base}?…"),
+        None => url.to_string(),
     }
 }
 
@@ -139,5 +233,35 @@ fn with_bearer(
     match bearer {
         Some(token) => request.bearer_auth(token),
         None => request,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn urls_lose_their_query_string_before_being_logged() {
+        assert_eq!(
+            redact("https://api.github.com/search?q=x&access_token=secret"),
+            "https://api.github.com/search?…"
+        );
+        assert_eq!(
+            redact("https://api.github.com/rate_limit"),
+            "https://api.github.com/rate_limit"
+        );
+    }
+
+    #[test]
+    fn backoff_doubles_until_it_is_capped() {
+        let policy = NetworkPolicy {
+            max_retries: 5,
+            base_backoff: Duration::from_millis(250),
+            timeout: Duration::from_secs(20),
+        };
+        assert_eq!(backoff_for(policy, 0), Duration::from_millis(250));
+        assert_eq!(backoff_for(policy, 1), Duration::from_millis(500));
+        assert_eq!(backoff_for(policy, 2), Duration::from_millis(1000));
+        assert_eq!(backoff_for(policy, 20), Duration::from_secs(16));
     }
 }

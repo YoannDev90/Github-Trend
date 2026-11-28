@@ -73,6 +73,14 @@ pub fn fetch(
         query.push(("language", language));
     }
 
+    tracing::debug!(
+        key,
+        force,
+        since = since.unwrap_or("daily"),
+        language = language.unwrap_or("all"),
+        ttl_hours = config.trending.trending_cache_ttl_hours,
+        "going to the network for the trending feed"
+    );
     let fetched = http.get_text(&config.github.trending_url, &query);
 
     match fetched {

@@ -1,5 +1,7 @@
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, RwLock};
+use std::time::{Duration, Instant};
 
 use crate::actions::{self, RepoActionState};
 use crate::auth::{self, AuthSession, DeviceCode};
@@ -7,7 +9,7 @@ use crate::config::Config;
 use crate::db::{CacheStats, CacheTable, Db};
 use crate::facts::{self, RepoFacts};
 use crate::error::CoreError;
-use crate::http::Http;
+use crate::http::{Http, NetworkPolicy};
 use crate::logging;
 use crate::model::{LanguageColor, TrendingRepo};
 use crate::prefs::{self, Preferences};
@@ -20,6 +22,8 @@ pub struct CoreInfo {
     pub data_dir: String,
     pub database_path: String,
     pub log_directory: String,
+    /// The file the log viewer reads; empty until the first line is written.
+    pub log_file: String,
     pub trending_url: String,
     pub database_schema: String,
 }
@@ -28,11 +32,13 @@ pub struct CoreInfo {
 /// methods are cheap to call from any thread.
 #[derive(uniffi::Object)]
 pub struct GhTrendCore {
-    config: Config,
+    /// Kept behind a lock because the cache lifetimes are editable at runtime.
+    config: RwLock<Config>,
     db: Db,
     http: Http,
     vault: Vault,
     info: CoreInfo,
+    enrichment_limit: AtomicU32,
 }
 
 #[uniffi::export]
@@ -43,16 +49,27 @@ impl GhTrendCore {
         std::fs::create_dir_all(&data_dir)?;
 
         let config = Config::load(&data_dir)?;
-        logging::init(&config.log_directory(&data_dir), &config.app.log_file_prefix)?;
+        let database_path = config.database_path(&data_dir);
+
+        // The database opens before the logs so that the stored log level is
+        // known when the subscriber is installed.
+        let db = Db::open(&database_path)?;
+        let prefs = prefs::load(&db).unwrap_or_default();
+        logging::init(
+            &config.log_directory(&data_dir),
+            &config.app.log_file_prefix,
+            &prefs.log_level,
+        )?;
 
         tracing::info!(
             version = env!("CARGO_PKG_VERSION"),
             directory = %data_dir.display(),
+            database = %database_path.display(),
+            log_file = %logging::log_file().map(|path| path.display().to_string()).unwrap_or_default(),
+            log_level = %prefs.log_level,
             "starting gh-trend-core"
         );
 
-        let database_path = config.database_path(&data_dir);
-        let db = Db::open(&database_path)?;
         let http = Http::new(&config)?;
         let vault = Vault::open(&data_dir)?;
 
@@ -61,17 +78,21 @@ impl GhTrendCore {
             data_dir: data_dir.display().to_string(),
             database_path: database_path.display().to_string(),
             log_directory: config.log_directory(&data_dir).display().to_string(),
+            log_file: logging::log_file().map(|path| path.display().to_string()).unwrap_or_default(),
             trending_url: config.github.trending_url.clone(),
             database_schema: "2".to_string(),
         };
 
-        Ok(Arc::new(Self {
-            config,
+        let core = Self {
+            config: RwLock::new(config),
             db,
             http,
             vault,
             info,
-        }))
+            enrichment_limit: AtomicU32::new(prefs.enrichment_limit),
+        };
+        core.apply(&prefs);
+        Ok(Arc::new(core))
     }
 
     pub fn info(&self) -> CoreInfo {
@@ -86,15 +107,25 @@ impl GhTrendCore {
         language: Option<String>,
         force: bool,
     ) -> Result<TrendingResult, CoreError> {
+        let started = Instant::now();
         let mut result = trending::fetch(
             &self.db,
             &self.http,
-            &self.config,
+            &self.config(),
             since.as_deref(),
             language.as_deref(),
             force,
         )?;
         self.hide_dismissed(&mut result.repos)?;
+        tracing::debug!(
+            since = ?since,
+            language = ?language,
+            force,
+            repos = result.repos.len(),
+            source = ?result.source,
+            elapsed_ms = started.elapsed().as_millis() as u64,
+            "trending fetched"
+        );
         Ok(result)
     }
 
@@ -107,7 +138,7 @@ impl GhTrendCore {
     ) -> Result<Vec<TrendingRepo>, CoreError> {
         let mut repos = trending::cached(
             &self.db,
-            &self.config,
+            &self.config(),
             since.as_deref(),
             language.as_deref(),
         )?;
@@ -145,19 +176,19 @@ impl GhTrendCore {
     }
 
     pub fn language_colors(&self, force: bool) -> Result<Vec<LanguageColor>, CoreError> {
-        trending::language_colors(&self.db, &self.http, &self.config, force)
+        trending::language_colors(&self.db, &self.http, &self.config(), force)
     }
 
     /// Language names offered by the filter, catalogue order.
     pub fn languages(&self, force: bool) -> Vec<String> {
-        trending::language_catalog(&self.db, &self.http, &self.config, force)
+        trending::language_catalog(&self.db, &self.http, &self.config(), force)
     }
 
     // ── GitHub account ───────────────────────────────────────────────────────
 
     /// Starts a device-flow sign-in: show `user_code`, then call `auth_await`.
     pub fn auth_begin(&self) -> Result<DeviceCode, CoreError> {
-        auth::begin(&self.http, &self.config)
+        auth::begin(&self.http, &self.config())
     }
 
     /// Blocks until the user approves the code in their browser.
@@ -169,7 +200,7 @@ impl GhTrendCore {
     ) -> Result<AuthSession, CoreError> {
         auth::await_authorization(
             &self.http,
-            &self.config,
+            &self.config(),
             &self.db,
             &self.vault,
             &device_code,
@@ -195,7 +226,7 @@ impl GhTrendCore {
         name: String,
     ) -> Result<RepoActionState, CoreError> {
         let token = auth::token(&self.db, &self.vault)?;
-        actions::state(&self.http, &self.config, &token, &owner, &name)
+        actions::state(&self.http, &self.config(), &token, &owner, &name)
     }
 
     pub fn set_star(
@@ -205,7 +236,7 @@ impl GhTrendCore {
         starred: bool,
     ) -> Result<RepoActionState, CoreError> {
         let token = auth::token(&self.db, &self.vault)?;
-        actions::set_star(&self.http, &self.config, &self.db, &token, &owner, &name, starred)
+        actions::set_star(&self.http, &self.config(), &self.db, &token, &owner, &name, starred)
     }
 
     pub fn set_watch(
@@ -215,7 +246,7 @@ impl GhTrendCore {
         watching: bool,
     ) -> Result<RepoActionState, CoreError> {
         let token = auth::token(&self.db, &self.vault)?;
-        actions::set_watch(&self.http, &self.config, &self.db, &token, &owner, &name, watching)
+        actions::set_watch(&self.http, &self.config(), &self.db, &token, &owner, &name, watching)
     }
 
     pub fn clear_cache(&self, table: CacheTable) -> Result<u64, CoreError> {
@@ -230,15 +261,38 @@ impl GhTrendCore {
     /// Signed in this is one GraphQL request per twenty repositories; signed
     /// out it falls back to two REST requests per repository.
     pub fn repo_facts(&self, full_names: Vec<String>, force: bool) -> Result<Vec<RepoFacts>, CoreError> {
+        let limit = self.enrichment_limit.load(Ordering::Relaxed) as usize;
+        let mut full_names = full_names;
+        if limit == 0 {
+            tracing::debug!("enrichment is switched off in the preferences");
+            return Ok(Vec::new());
+        }
+        if full_names.len() > limit {
+            tracing::debug!(
+                offered = full_names.len(),
+                limit,
+                "enrichment budget caps the batch"
+            );
+            full_names.truncate(limit);
+        }
+        let started = Instant::now();
         let token = auth::token(&self.db, &self.vault).ok();
-        facts::fetch_many(
+        let facts = facts::fetch_many(
             &self.db,
             &self.http,
-            &self.config,
+            &self.config(),
             &full_names,
             token.as_deref(),
             force,
-        )
+        )?;
+        tracing::debug!(
+            requested = full_names.len(),
+            answered = facts.len(),
+            authenticated = token.is_some(),
+            elapsed_ms = started.elapsed().as_millis() as u64,
+            "repository facts fetched"
+        );
+        Ok(facts)
     }
 
     pub fn preferences(&self) -> Result<Preferences, CoreError> {
@@ -246,8 +300,36 @@ impl GhTrendCore {
     }
 
     /// Saves and returns the repaired copy, which is what the UI should show.
+    ///
+    /// The core then applies the new values immediately: log level, network
+    /// policy, cache lifetimes and the enrichment budget all take effect
+    /// without restarting the app.
     pub fn save_preferences(&self, preferences: Preferences) -> Result<Preferences, CoreError> {
-        prefs::save(&self.db, &preferences)
+        let previous = prefs::load(&self.db).unwrap_or_default();
+        let saved = prefs::save(&self.db, &preferences)?;
+        if saved == previous {
+            tracing::debug!("preferences saved unchanged");
+            return Ok(saved);
+        }
+        self.apply(&saved);
+        tracing::info!(
+            changed = %changed_fields(&previous, &saved),
+            log_level = %saved.log_level,
+            "preferences saved"
+        );
+        Ok(saved)
+    }
+
+    /// The last lines of today's log file, oldest first.
+    pub fn log_tail(&self, lines: u32) -> String {
+        logging::tail(lines as usize)
+    }
+
+    /// Path of the current log file, for the "open folder" affordance.
+    pub fn log_file(&self) -> String {
+        logging::log_file()
+            .map(|path| path.display().to_string())
+            .unwrap_or_default()
     }
 
     pub fn cache_stats(&self) -> Result<CacheStats, CoreError> {
@@ -256,6 +338,47 @@ impl GhTrendCore {
 }
 
 impl GhTrendCore {
+    fn config(&self) -> std::sync::RwLockReadGuard<'_, Config> {
+        match self.config.read() {
+            Ok(held) => held,
+            Err(poisoned) => poisoned.into_inner(),
+        }
+    }
+
+    /// Pushes the preferences that the core itself obeys into the running
+    /// subsystems. Called at construction and after every save.
+    fn apply(&self, prefs: &Preferences) {
+        logging::set_level(&prefs.log_level);
+
+        let backoff = self.config().trending.base_backoff_milliseconds;
+        self.http.set_policy(NetworkPolicy {
+            max_retries: prefs.max_retries,
+            base_backoff: Duration::from_millis(backoff),
+            timeout: Duration::from_secs(prefs.request_timeout_seconds as u64),
+        });
+
+        {
+            let mut config = match self.config.write() {
+                Ok(held) => held,
+                Err(poisoned) => poisoned.into_inner(),
+            };
+            config.trending.trending_cache_ttl_hours = prefs.trending_cache_hours;
+            config.trending.repository_details_cache_ttl_hours = prefs.details_cache_hours;
+        }
+
+        self.enrichment_limit
+            .store(prefs.enrichment_limit, Ordering::Relaxed);
+
+        tracing::debug!(
+            theme = %prefs.theme,
+            density = %prefs.density,
+            trending_ttl_hours = prefs.trending_cache_hours,
+            details_ttl_hours = prefs.details_cache_hours,
+            enrichment_limit = prefs.enrichment_limit,
+            "runtime preferences applied"
+        );
+    }
+
     fn hide_dismissed(&self, repos: &mut Vec<TrendingRepo>) -> Result<(), CoreError> {
         let dismissed = self.db.dismissed_slugs()?;
         if dismissed.is_empty() {
@@ -263,6 +386,37 @@ impl GhTrendCore {
         }
         repos.retain(|repo| !dismissed.contains(&repo.full_name));
         Ok(())
+    }
+}
+
+/// Names of the fields that differ, for the log line that records a save.
+fn changed_fields(previous: &Preferences, next: &Preferences) -> String {
+    let mut changed: Vec<&str> = Vec::new();
+    let mut note = |name: &'static str, differs: bool| {
+        if differs {
+            changed.push(name);
+        }
+    };
+    note("theme", previous.theme != next.theme);
+    note("accent", previous.accent != next.accent);
+    note("density", previous.density != next.density);
+    note("showAvatars", previous.show_avatars != next.show_avatars);
+    note("showLanguageMix", previous.show_language_mix != next.show_language_mix);
+    note("enrichmentLimit", previous.enrichment_limit != next.enrichment_limit);
+    note("autoRefresh", previous.auto_refresh != next.auto_refresh);
+    note("autoRefreshMinutes", previous.auto_refresh_minutes != next.auto_refresh_minutes);
+    note("rememberPeriod", previous.remember_period != next.remember_period);
+    note("lastPeriod", previous.last_period != next.last_period);
+    note("lastLanguages", previous.last_languages != next.last_languages);
+    note("trendingCacheHours", previous.trending_cache_hours != next.trending_cache_hours);
+    note("detailsCacheHours", previous.details_cache_hours != next.details_cache_hours);
+    note("requestTimeoutSeconds", previous.request_timeout_seconds != next.request_timeout_seconds);
+    note("maxRetries", previous.max_retries != next.max_retries);
+    note("logLevel", previous.log_level != next.log_level);
+    if changed.is_empty() {
+        "none".to_string()
+    } else {
+        changed.join(",")
     }
 }
 
@@ -282,5 +436,13 @@ mod tests {
         let stats = core.cache_stats().unwrap();
         assert_eq!(stats.trending_entries, 0);
         assert!(core.cached_trending(Some("daily".into()), None).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_save_reports_which_fields_moved() {
+        let before = Preferences::default();
+        let after = Preferences { log_level: "debug".into(), density: "compact".into(), ..before.clone() };
+        assert_eq!(changed_fields(&before, &after), "density,logLevel");
+        assert_eq!(changed_fields(&before, &before), "none");
     }
 }
