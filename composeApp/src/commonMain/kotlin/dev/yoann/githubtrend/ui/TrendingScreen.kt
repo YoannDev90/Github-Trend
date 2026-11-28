@@ -91,6 +91,9 @@ fun TrendingScreen(store: TrendingStore, account: AccountStore) {
     val state = store.state
     val accountState = account.state
 
+    LaunchedEffect(accountState.signedIn, state.repos) {
+        account.seedActions(state.repos)
+    }
     DeviceCodeDialog(accountState, onCancel = account::cancelSignIn)
 
     BoxWithConstraints(
@@ -478,6 +481,29 @@ private fun SearchField(value: String, onValueChange: (String) -> Unit) {
 }
 
 @Composable
+private fun ActionToggle(
+    active: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    glyph: @Composable (Color, androidx.compose.ui.Modifier) -> Unit,
+) {
+    val tint = if (active) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    Box(
+        Modifier.size(26.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        glyph(tint, Modifier.size(14.dp))
+    }
+}
+
+@Composable
 private fun RefreshButton(busy: Boolean, onClick: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(10.dp),
@@ -627,6 +653,21 @@ private fun RepoCard(
                             }
                         }
                         Spacer(Modifier.width(12.dp))
+                    }
+
+                    if (account.state.signedIn) {
+                        ActionToggle(
+                            active = account.state.isStarred(repo.fullName),
+                            enabled = !account.state.isPending(repo.fullName),
+                            onClick = { account.toggleStar(repo) },
+                        ) { tint, modifier -> StarGlyph(tint, modifier) }
+                        Spacer(Modifier.width(6.dp))
+                        ActionToggle(
+                            active = account.state.isWatched(repo.fullName),
+                            enabled = !account.state.isPending(repo.fullName),
+                            onClick = { account.toggleWatch(repo) },
+                        ) { tint, modifier -> EyeGlyph(tint, modifier) }
+                        Spacer(Modifier.width(8.dp))
                     }
 
                     TextButton(

@@ -92,4 +92,77 @@ class AccountStore(
             state = AccountUiState()
         }
     }
+
+    /**
+     * Asks GitHub which of the visible repositories are already starred or
+     * watched. Sequential on purpose: a burst of parallel GraphQL calls is how
+     * you get rate limited on the first refresh.
+     */
+    fun seedActions(repos: List<TrendingRepo>) {
+        if (!state.signedIn) return
+        val missing = repos.filter { it.fullName !in state.starred }.take(12)
+        if (missing.isEmpty()) return
+
+        scope.launch {
+            missing.forEach { repo ->
+                runCatching { gateway.repoActionState(repo.owner, repo.repoName) }
+                    .onSuccess { result ->
+                        state = state.copy(
+                            starred = state.starred + (repo.fullName to result.starred),
+                            watched = state.watched + (repo.fullName to result.watching),
+                        )
+                    }
+            }
+        }
+    }
+
+    fun toggleStar(repo: TrendingRepo) = toggle(repo, star = true)
+
+    fun toggleWatch(repo: TrendingRepo) = toggle(repo, star = false)
+
+    fun clearError() {
+        if (state.error != null) state = state.copy(error = null)
+    }
+
+    private fun toggle(repo: TrendingRepo, star: Boolean) {
+        if (!state.signedIn || state.isPending(repo.fullName)) return
+
+        val slug = repo.fullName
+        val wanted = if (star) !state.isStarred(slug) else !state.isWatched(slug)
+        val before = state
+
+        state = if (star) {
+            state.copy(
+                starred = state.starred + (slug to wanted),
+                pending = state.pending + slug,
+                error = null,
+            )
+        } else {
+            state.copy(
+                watched = state.watched + (slug to wanted),
+                pending = state.pending + slug,
+                error = null,
+            )
+        }
+
+        scope.launch {
+            try {
+                val result = if (star) {
+                    gateway.setStar(repo.owner, repo.repoName, wanted)
+                } else {
+                    gateway.setWatch(repo.owner, repo.repoName, wanted)
+                }
+                state = state.copy(
+                    starred = state.starred + (slug to result.starred),
+                    watched = state.watched + (slug to result.watching),
+                    pending = state.pending - slug,
+                )
+            } catch (error: Throwable) {
+                state = before.copy(
+                    pending = before.pending - slug,
+                    error = error.message,
+                )
+            }
+        }
+    }
 }
