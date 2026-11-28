@@ -89,3 +89,9 @@ CREATE TABLE IF NOT EXISTS dismissed_repos (
 );
 
 CREATE INDEX IF NOT EXISTS idx_dismissed_slug ON dismissed_repos(slug);
+
+CREATE TABLE IF NOT EXISTS preferences (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    data_json TEXT NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);

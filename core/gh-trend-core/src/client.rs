@@ -9,6 +9,7 @@ use crate::error::CoreError;
 use crate::http::Http;
 use crate::logging;
 use crate::model::{LanguageColor, TrendingRepo};
+use crate::prefs::{self, Preferences};
 use crate::trending::{self, TrendingResult};
 use crate::vault::Vault;
 
@@ -220,6 +221,15 @@ impl GhTrendCore {
         let removed = self.db.clear(table)?;
         tracing::info!(?table, removed, "cache cleared");
         Ok(removed)
+    }
+
+    pub fn preferences(&self) -> Result<Preferences, CoreError> {
+        prefs::load(&self.db)
+    }
+
+    /// Saves and returns the repaired copy, which is what the UI should show.
+    pub fn save_preferences(&self, preferences: Preferences) -> Result<Preferences, CoreError> {
+        prefs::save(&self.db, &preferences)
     }
 
     pub fn cache_stats(&self) -> Result<CacheStats, CoreError> {

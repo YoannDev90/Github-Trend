@@ -255,6 +255,28 @@ impl Db {
         Ok(())
     }
 
+    pub fn preferences_json(&self) -> Result<Option<String>, CoreError> {
+        let conn = self.lock();
+        Ok(conn
+            .query_row("SELECT data_json FROM preferences WHERE id = 1", [], |row| {
+                row.get::<_, String>(0)
+            })
+            .optional()?)
+    }
+
+    pub fn put_preferences(&self, data_json: &str) -> Result<(), CoreError> {
+        let conn = self.lock();
+        conn.execute(
+            "INSERT INTO preferences (id, data_json, updated_at)
+             VALUES (1, ?1, datetime('now'))
+             ON CONFLICT(id) DO UPDATE SET
+                data_json = excluded.data_json,
+                updated_at = excluded.updated_at",
+            params![data_json],
+        )?;
+        Ok(())
+    }
+
     pub fn dismiss(&self, slug: &str) -> Result<(), CoreError> {
         let conn = self.lock();
         conn.execute(

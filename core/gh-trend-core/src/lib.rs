@@ -15,6 +15,7 @@ mod error;
 mod http;
 mod logging;
 mod model;
+mod prefs;
 mod text;
 mod trending;
 mod vault;
@@ -24,6 +25,7 @@ pub use db::{CacheStats, CacheTable};
 pub use error::CoreError;
 pub use auth::{AuthSession, DeviceCode};
 pub use model::{Builder, LanguageColor, TrendingRepo};
+pub use prefs::Preferences;
 pub use actions::RepoActionState;
 pub use trending::{DataSource, TrendingResult};
 

@@ -759,11 +759,15 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_languages(
     ): Int
+    external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_preferences(
+    ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_repo_action_state(
     ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_restore_all_repos(
     ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_restore_repo(
+    ): Int
+    external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_save_preferences(
     ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_set_star(
     ): Int
@@ -824,12 +828,16 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_languages(`ptr`: Long,`force`: Byte,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_gh_trend_core_fn_method_ghtrendcore_preferences(`ptr`: Long,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_repo_action_state(`ptr`: Long,`owner`: RustBuffer.ByValue,`name`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_restore_all_repos(`ptr`: Long,uniffi_out_err: Pointer, 
     ): Long
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_restore_repo(`ptr`: Long,`fullName`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Unit
+    external fun uniffi_gh_trend_core_fn_method_ghtrendcore_save_preferences(`ptr`: Long,`preferences`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_set_star(`ptr`: Long,`owner`: RustBuffer.ByValue,`name`: RustBuffer.ByValue,`starred`: Byte,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_set_watch(`ptr`: Long,`owner`: RustBuffer.ByValue,`name`: RustBuffer.ByValue,`watching`: Byte,uniffi_out_err: Pointer, 
@@ -992,6 +1000,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_languages() and 0xFFFF) != 23291) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_preferences() and 0xFFFF) != 488) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_repo_action_state() and 0xFFFF) != 39294) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -999,6 +1010,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_restore_repo() and 0xFFFF) != 48117) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_save_preferences() and 0xFFFF) != 51730) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_set_star() and 0xFFFF) != 57803) {
@@ -1191,6 +1205,29 @@ public object FfiConverterUShort: FfiConverter<UShort, Short> {
 
     override fun write(value: UShort, buf: ByteBuffer) {
         buf.putShort(value.toShort())
+    }
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterUInt: FfiConverter<UInt, Int> {
+    override fun lift(value: Int): UInt {
+        return value.toUInt()
+    }
+
+    override fun read(buf: ByteBuffer): UInt {
+        return lift(buf.getInt())
+    }
+
+    override fun lower(value: UInt): Int {
+        return value.toInt()
+    }
+
+    override fun allocationSize(value: UInt) = 4UL
+
+    override fun write(value: UInt, buf: ByteBuffer) {
+        buf.putInt(value.toInt())
     }
 }
 
@@ -1449,11 +1486,18 @@ public interface GhTrendCoreInterface {
      */
     fun `languages`(`force`: kotlin.Boolean): List<kotlin.String>
     
+    fun `preferences`(): Preferences
+    
     fun `repoActionState`(`owner`: kotlin.String, `name`: kotlin.String): RepoActionState
     
     fun `restoreAllRepos`(): kotlin.ULong
     
     fun `restoreRepo`(`fullName`: kotlin.String)
+    
+    /**
+     * Saves and returns the repaired copy, which is what the UI should show.
+     */
+    fun `savePreferences`(`preferences`: Preferences): Preferences
     
     fun `setStar`(`owner`: kotlin.String, `name`: kotlin.String, `starred`: kotlin.Boolean): RepoActionState
     
@@ -1794,6 +1838,20 @@ open class GhTrendCore: Disposable, AutoCloseable, GhTrendCoreInterface
     
 
     
+    @Throws(CoreException::class)override fun `preferences`(): Preferences {
+            return FfiConverterTypePreferences.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.uniffi_gh_trend_core_fn_method_ghtrendcore_preferences(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
     @Throws(CoreException::class)override fun `repoActionState`(`owner`: kotlin.String, `name`: kotlin.String): RepoActionState {
             return FfiConverterTypeRepoActionState.lift(
     callWithHandle {
@@ -1835,6 +1893,24 @@ open class GhTrendCore: Disposable, AutoCloseable, GhTrendCoreInterface
 }
     }
     
+    
+
+    
+    /**
+     * Saves and returns the repaired copy, which is what the UI should show.
+     */
+    @Throws(CoreException::class)override fun `savePreferences`(`preferences`: Preferences): Preferences {
+            return FfiConverterTypePreferences.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.uniffi_gh_trend_core_fn_method_ghtrendcore_save_preferences(
+        it,
+        
+        FfiConverterTypePreferences.lower(`preferences`),_status)
+}
+    }
+    )
+    }
     
 
     
@@ -2220,6 +2296,79 @@ public object FfiConverterTypeLanguageColor: FfiConverterRustBuffer<LanguageColo
     override fun write(value: LanguageColor, buf: ByteBuffer) {
             FfiConverterString.write(value.`language`, buf)
             FfiConverterString.write(value.`color`, buf)
+    }
+}
+
+
+
+/**
+ * User preferences, stored as one JSON row.
+ *
+ * Everything here is validated on the way in: a hand-edited database should
+ * never put the UI in a state it cannot render.
+ */
+data class Preferences (
+    /**
+     * `system`, `dark` or `light`.
+     */
+    val `theme`: kotlin.String
+    , 
+    val `autoRefresh`: kotlin.Boolean
+    , 
+    val `autoRefreshMinutes`: kotlin.UInt
+    , 
+    /**
+     * Reopen the app on the period that was last looked at.
+     */
+    val `rememberPeriod`: kotlin.Boolean
+    , 
+    /**
+     * `daily`, `weekly`, `monthly` or `all`.
+     */
+    val `lastPeriod`: kotlin.String
+    , 
+    val `lastLanguage`: kotlin.String?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePreferences: FfiConverterRustBuffer<Preferences> {
+    override fun read(buf: ByteBuffer): Preferences {
+        return Preferences(
+            FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: Preferences) = (
+            FfiConverterString.allocationSize(value.`theme`) +
+            FfiConverterBoolean.allocationSize(value.`autoRefresh`) +
+            FfiConverterUInt.allocationSize(value.`autoRefreshMinutes`) +
+            FfiConverterBoolean.allocationSize(value.`rememberPeriod`) +
+            FfiConverterString.allocationSize(value.`lastPeriod`) +
+            FfiConverterOptionalString.allocationSize(value.`lastLanguage`)
+    )
+
+    override fun write(value: Preferences, buf: ByteBuffer) {
+            FfiConverterString.write(value.`theme`, buf)
+            FfiConverterBoolean.write(value.`autoRefresh`, buf)
+            FfiConverterUInt.write(value.`autoRefreshMinutes`, buf)
+            FfiConverterBoolean.write(value.`rememberPeriod`, buf)
+            FfiConverterString.write(value.`lastPeriod`, buf)
+            FfiConverterOptionalString.write(value.`lastLanguage`, buf)
     }
 }
 
