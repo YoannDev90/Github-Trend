@@ -126,6 +126,135 @@ impl Db {
         Ok(())
     }
 
+    /// Keeps exactly one account: signing in with another one replaces the row
+    /// so the app never has to guess which token to use.
+    #[allow(clippy::too_many_arguments)]
+    pub fn put_auth_token(
+        &self,
+        account_id: i64,
+        login: &str,
+        name: Option<&str>,
+        email: Option<&str>,
+        avatar_url: Option<&str>,
+        encrypted_token: &str,
+        scopes: &[String],
+        expires_at: &str,
+    ) -> Result<(), CoreError> {
+        let conn = self.lock();
+        let scopes_json = serde_json::to_string(scopes)?;
+
+        conn.execute(
+            "INSERT INTO auth_tokens (user_id, github_account_id, access_token_encrypted,
+                expires_at, scope_list_json, created_at, updated_at, login, name, email, avatar_url)
+             VALUES (?1, ?2, ?3, ?4, ?5, datetime('now'), datetime('now'), ?6, ?7, ?8, ?9)
+             ON CONFLICT(user_id, github_account_id) DO UPDATE SET
+                access_token_encrypted = excluded.access_token_encrypted,
+                expires_at = excluded.expires_at,
+                scope_list_json = excluded.scope_list_json,
+                updated_at = excluded.updated_at,
+                revoked_at = NULL,
+                login = excluded.login,
+                name = excluded.name,
+                email = excluded.email,
+                avatar_url = excluded.avatar_url",
+            params![
+                account_id.to_string(),
+                account_id,
+                encrypted_token,
+                expires_at,
+                scopes_json,
+                login,
+                name,
+                email,
+                avatar_url
+            ],
+        )?;
+
+        conn.execute(
+            "DELETE FROM auth_tokens WHERE github_account_id != ?1",
+            params![account_id],
+        )?;
+        Ok(())
+    }
+
+    pub fn auth_token(&self) -> Result<Option<StoredToken>, CoreError> {
+        let conn = self.lock();
+        let row = conn
+            .query_row(
+                "SELECT github_account_id, login, name, email, avatar_url,
+                        scope_list_json, access_token_encrypted, expires_at
+                 FROM auth_tokens
+                 WHERE revoked_at IS NULL
+                 ORDER BY updated_at DESC
+                 LIMIT 1",
+                [],
+                |row| {
+                    Ok((
+                        row.get::<_, i64>(0)?,
+                        row.get::<_, Option<String>>(1)?,
+                        row.get::<_, Option<String>>(2)?,
+                        row.get::<_, Option<String>>(3)?,
+                        row.get::<_, Option<String>>(4)?,
+                        row.get::<_, String>(5)?,
+                        row.get::<_, String>(6)?,
+                        row.get::<_, String>(7)?,
+                    ))
+                },
+            )
+            .optional()?;
+
+        Ok(row.map(|(account_id, login, name, email, avatar_url, scopes, token, expires_at)| {
+            StoredToken {
+                account_id,
+                login: login.unwrap_or_default(),
+                name,
+                email,
+                avatar_url,
+                scopes: serde_json::from_str(&scopes).unwrap_or_default(),
+                encrypted_token: token,
+                expires_at,
+            }
+        }))
+    }
+
+    pub fn revoke_auth_token(&self) -> Result<(), CoreError> {
+        let conn = self.lock();
+        conn.execute(
+            "UPDATE auth_tokens SET revoked_at = datetime('now'), updated_at = datetime('now')
+             WHERE revoked_at IS NULL",
+            [],
+        )?;
+        Ok(())
+    }
+
+    /// Local mirror of the starred state, so the UI can show it before GitHub
+    /// answers again.
+    pub fn set_starred(&self, slug: &str, starred: bool) -> Result<(), CoreError> {
+        let conn = self.lock();
+        if starred {
+            conn.execute(
+                "INSERT INTO user_starred (slug) VALUES (?1) ON CONFLICT(slug) DO NOTHING",
+                params![slug],
+            )?;
+        } else {
+            conn.execute("DELETE FROM user_starred WHERE slug = ?1", params![slug])?;
+        }
+        Ok(())
+    }
+
+    pub fn set_watched(&self, slug: &str, watching: bool) -> Result<(), CoreError> {
+        let conn = self.lock();
+        if watching {
+            conn.execute(
+                "INSERT INTO user_watched (slug) VALUES (?1) ON CONFLICT(slug) DO NOTHING",
+                params![slug],
+            )?;
+        } else {
+            conn.execute("DELETE FROM user_watched WHERE slug = ?1", params![slug])?;
+        }
+        Ok(())
+    }
+
     pub fn clear(&self, table: CacheTable) -> Result<u64, CoreError> {
         let conn = self.lock();
         Ok(conn.execute(&format!("DELETE FROM {}", table.as_str()), [])? as u64)
@@ -149,6 +278,20 @@ impl Db {
             database_path: self.path.display().to_string(),
         })
     }
+}
+
+/// A token row, as stored. The token itself stays encrypted until the vault
+/// opens it.
+#[derive(Debug, Clone)]
+pub struct StoredToken {
+    pub account_id: i64,
+    pub login: String,
+    pub name: Option<String>,
+    pub email: Option<String>,
+    pub avatar_url: Option<String>,
+    pub scopes: Vec<String>,
+    pub encrypted_token: String,
+    pub expires_at: String,
 }
 
 #[derive(Debug, Clone, Copy, uniffi::Enum)]
