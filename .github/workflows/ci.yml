@@ -28,9 +28,14 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - uses: android-actions/setup-android@v3
-      - name: Install SDK 37 and the NDK
-        run: sdkmanager "platforms;android-37.0" "build-tools;37.0.0" "ndk;29.0.14206865"
+      # Not android-actions/setup-android: it installs the legacy `tools`
+      # package, which sdkmanager no longer resolves, and the action aborts.
+      # The runner image already ships the SDK and ANDROID_HOME.
+      - name: Install SDK 37, build-tools and the NDK
+        run: |
+          sdkmanager=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
+          yes | "$sdkmanager" --licenses > /dev/null || true
+          "$sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" "ndk;29.0.14206865"
 
       - name: Add the Rust Android targets
         run: rustup target add aarch64-linux-android x86_64-linux-android
