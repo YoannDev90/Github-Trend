@@ -5,7 +5,7 @@ use crate::actions::{self, RepoActionState};
 use crate::auth::{self, AuthSession, DeviceCode};
 use crate::config::Config;
 use crate::db::{CacheStats, CacheTable, Db};
-use crate::details::{self, RepoDetails};
+use crate::facts::{self, RepoFacts};
 use crate::error::CoreError;
 use crate::http::Http;
 use crate::logging;
@@ -224,20 +224,18 @@ impl GhTrendCore {
         Ok(removed)
     }
 
-    /// Licence, topics and last-push age for one repository, cached an hour.
-    pub fn repo_details(
-        &self,
-        owner: String,
-        name: String,
-        force: bool,
-    ) -> Result<RepoDetails, CoreError> {
+    /// Counters, licence, topics, languages, dates and last release for the
+    /// given repositories, cached an hour.
+    ///
+    /// Signed in this is one GraphQL request per twenty repositories; signed
+    /// out it falls back to two REST requests per repository.
+    pub fn repo_facts(&self, full_names: Vec<String>, force: bool) -> Result<Vec<RepoFacts>, CoreError> {
         let token = auth::token(&self.db, &self.vault).ok();
-        details::fetch(
+        facts::fetch_many(
             &self.db,
             &self.http,
             &self.config,
-            &owner,
-            &name,
+            &full_names,
             token.as_deref(),
             force,
         )

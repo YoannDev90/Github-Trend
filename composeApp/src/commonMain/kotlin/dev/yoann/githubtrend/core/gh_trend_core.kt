@@ -763,7 +763,7 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_repo_action_state(
     ): Int
-    external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_repo_details(
+    external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_repo_facts(
     ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_restore_all_repos(
     ): Int
@@ -834,7 +834,7 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_repo_action_state(`ptr`: Long,`owner`: RustBuffer.ByValue,`name`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_gh_trend_core_fn_method_ghtrendcore_repo_details(`ptr`: Long,`owner`: RustBuffer.ByValue,`name`: RustBuffer.ByValue,`force`: Byte,uniffi_out_err: Pointer, 
+    external fun uniffi_gh_trend_core_fn_method_ghtrendcore_repo_facts(`ptr`: Long,`fullNames`: RustBuffer.ByValue,`force`: Byte,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_restore_all_repos(`ptr`: Long,uniffi_out_err: Pointer, 
     ): Long
@@ -1010,7 +1010,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_repo_action_state() and 0xFFFF) != 39294) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_repo_details() and 0xFFFF) != 44045) {
+    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_repo_facts() and 0xFFFF) != 54138) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_restore_all_repos() and 0xFFFF) != 4166) {
@@ -1264,6 +1264,29 @@ public object FfiConverterULong: FfiConverter<ULong, Long> {
 /**
  * @suppress
  */
+public object FfiConverterDouble: FfiConverter<Double, Double> {
+    override fun lift(value: Double): Double {
+        return value
+    }
+
+    override fun read(buf: ByteBuffer): Double {
+        return buf.getDouble()
+    }
+
+    override fun lower(value: Double): Double {
+        return value
+    }
+
+    override fun allocationSize(value: Double) = 8UL
+
+    override fun write(value: Double, buf: ByteBuffer) {
+        buf.putDouble(value)
+    }
+}
+
+/**
+ * @suppress
+ */
 public object FfiConverterBoolean: FfiConverter<Boolean, Byte> {
     override fun lift(value: Byte): Boolean {
         return value.toInt() != 0
@@ -1498,9 +1521,13 @@ public interface GhTrendCoreInterface {
     fun `repoActionState`(`owner`: kotlin.String, `name`: kotlin.String): RepoActionState
     
     /**
-     * Licence, topics and last-push age for one repository, cached an hour.
+     * Counters, licence, topics, languages, dates and last release for the
+     * given repositories, cached an hour.
+     *
+     * Signed in this is one GraphQL request per twenty repositories; signed
+     * out it falls back to two REST requests per repository.
      */
-    fun `repoDetails`(`owner`: kotlin.String, `name`: kotlin.String, `force`: kotlin.Boolean): RepoDetails
+    fun `repoFacts`(`fullNames`: List<kotlin.String>, `force`: kotlin.Boolean): List<RepoFacts>
     
     fun `restoreAllRepos`(): kotlin.ULong
     
@@ -1881,17 +1908,20 @@ open class GhTrendCore: Disposable, AutoCloseable, GhTrendCoreInterface
 
     
     /**
-     * Licence, topics and last-push age for one repository, cached an hour.
+     * Counters, licence, topics, languages, dates and last release for the
+     * given repositories, cached an hour.
+     *
+     * Signed in this is one GraphQL request per twenty repositories; signed
+     * out it falls back to two REST requests per repository.
      */
-    @Throws(CoreException::class)override fun `repoDetails`(`owner`: kotlin.String, `name`: kotlin.String, `force`: kotlin.Boolean): RepoDetails {
-            return FfiConverterTypeRepoDetails.lift(
+    @Throws(CoreException::class)override fun `repoFacts`(`fullNames`: List<kotlin.String>, `force`: kotlin.Boolean): List<RepoFacts> {
+            return FfiConverterSequenceTypeRepoFacts.lift(
     callWithHandle {
     uniffiRustCallWithError(CoreException) { _status ->
-    UniffiLib.uniffi_gh_trend_core_fn_method_ghtrendcore_repo_details(
+    UniffiLib.uniffi_gh_trend_core_fn_method_ghtrendcore_repo_facts(
         it,
         
-        FfiConverterString.lower(`owner`),
-        FfiConverterString.lower(`name`),
+        FfiConverterSequenceString.lower(`fullNames`),
         FfiConverterBoolean.lower(`force`),_status)
 }
     }
@@ -2333,6 +2363,60 @@ public object FfiConverterTypeLanguageColor: FfiConverterRustBuffer<LanguageColo
 
 
 
+data class LanguageShare (
+    val `name`: kotlin.String
+    , 
+    /**
+     * GitHub's own colour for the language; the UI has a catalogue fallback.
+     */
+    val `color`: kotlin.String?
+    , 
+    /**
+     * Share of the codebase, 0–100 with one decimal.
+     */
+    val `percent`: kotlin.Double
+    , 
+    val `bytes`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeLanguageShare: FfiConverterRustBuffer<LanguageShare> {
+    override fun read(buf: ByteBuffer): LanguageShare {
+        return LanguageShare(
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: LanguageShare) = (
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterOptionalString.allocationSize(value.`color`) +
+            FfiConverterDouble.allocationSize(value.`percent`) +
+            FfiConverterULong.allocationSize(value.`bytes`)
+    )
+
+    override fun write(value: LanguageShare, buf: ByteBuffer) {
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterOptionalString.write(value.`color`, buf)
+            FfiConverterDouble.write(value.`percent`, buf)
+            FfiConverterULong.write(value.`bytes`, buf)
+    }
+}
+
+
+
 /**
  * User preferences, stored as one JSON row.
  *
@@ -2450,29 +2534,47 @@ public object FfiConverterTypeRepoActionState: FfiConverterRustBuffer<RepoAction
 
 
 
-/**
- * The extra facts the trending feed does not carry, fetched per repository
- * from the REST API and cached for an hour.
- */
-data class RepoDetails (
+data class RepoFacts (
     val `fullName`: kotlin.String
-    , 
-    val `license`: kotlin.String?
-    , 
-    val `topics`: List<kotlin.String>
-    , 
-    /**
-     * Age of the last push. `updated_at` cannot be used for this: starring a
-     * repository moves it. The UI says "updated 3 hours ago" from this value
-     * without owning a clock of its own.
-     */
-    val `lastPushSecondsAgo`: kotlin.ULong
     , 
     val `stars`: kotlin.ULong
     , 
     val `forks`: kotlin.ULong
     , 
-    val `archived`: kotlin.Boolean
+    val `watchers`: kotlin.ULong
+    , 
+    val `openIssues`: kotlin.ULong
+    , 
+    val `openPulls`: kotlin.ULong
+    , 
+    val `license`: kotlin.String?
+    , 
+    val `topics`: List<kotlin.String>
+    , 
+    val `primaryLanguage`: kotlin.String?
+    , 
+    /**
+     * Biggest first.
+     */
+    val `languages`: List<LanguageShare>
+    , 
+    /**
+     * Age of the last push. `updated_at` cannot be used for this: starring a
+     * repository moves it.
+     */
+    val `pushedSecondsAgo`: kotlin.ULong
+    , 
+    val `createdSecondsAgo`: kotlin.ULong
+    , 
+    val `isArchived`: kotlin.Boolean
+    , 
+    val `sizeKb`: kotlin.ULong
+    , 
+    val `homepage`: kotlin.String?
+    , 
+    val `latestRelease`: kotlin.String?
+    , 
+    val `latestReleaseSecondsAgo`: kotlin.ULong?
     
 ){
     
@@ -2486,37 +2588,67 @@ data class RepoDetails (
 /**
  * @suppress
  */
-public object FfiConverterTypeRepoDetails: FfiConverterRustBuffer<RepoDetails> {
-    override fun read(buf: ByteBuffer): RepoDetails {
-        return RepoDetails(
+public object FfiConverterTypeRepoFacts: FfiConverterRustBuffer<RepoFacts> {
+    override fun read(buf: ByteBuffer): RepoFacts {
+        return RepoFacts(
             FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
             FfiConverterOptionalString.read(buf),
             FfiConverterSequenceString.read(buf),
-            FfiConverterULong.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterSequenceTypeLanguageShare.read(buf),
             FfiConverterULong.read(buf),
             FfiConverterULong.read(buf),
             FfiConverterBoolean.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalULong.read(buf),
         )
     }
 
-    override fun allocationSize(value: RepoDetails) = (
+    override fun allocationSize(value: RepoFacts) = (
             FfiConverterString.allocationSize(value.`fullName`) +
-            FfiConverterOptionalString.allocationSize(value.`license`) +
-            FfiConverterSequenceString.allocationSize(value.`topics`) +
-            FfiConverterULong.allocationSize(value.`lastPushSecondsAgo`) +
             FfiConverterULong.allocationSize(value.`stars`) +
             FfiConverterULong.allocationSize(value.`forks`) +
-            FfiConverterBoolean.allocationSize(value.`archived`)
+            FfiConverterULong.allocationSize(value.`watchers`) +
+            FfiConverterULong.allocationSize(value.`openIssues`) +
+            FfiConverterULong.allocationSize(value.`openPulls`) +
+            FfiConverterOptionalString.allocationSize(value.`license`) +
+            FfiConverterSequenceString.allocationSize(value.`topics`) +
+            FfiConverterOptionalString.allocationSize(value.`primaryLanguage`) +
+            FfiConverterSequenceTypeLanguageShare.allocationSize(value.`languages`) +
+            FfiConverterULong.allocationSize(value.`pushedSecondsAgo`) +
+            FfiConverterULong.allocationSize(value.`createdSecondsAgo`) +
+            FfiConverterBoolean.allocationSize(value.`isArchived`) +
+            FfiConverterULong.allocationSize(value.`sizeKb`) +
+            FfiConverterOptionalString.allocationSize(value.`homepage`) +
+            FfiConverterOptionalString.allocationSize(value.`latestRelease`) +
+            FfiConverterOptionalULong.allocationSize(value.`latestReleaseSecondsAgo`)
     )
 
-    override fun write(value: RepoDetails, buf: ByteBuffer) {
+    override fun write(value: RepoFacts, buf: ByteBuffer) {
             FfiConverterString.write(value.`fullName`, buf)
-            FfiConverterOptionalString.write(value.`license`, buf)
-            FfiConverterSequenceString.write(value.`topics`, buf)
-            FfiConverterULong.write(value.`lastPushSecondsAgo`, buf)
             FfiConverterULong.write(value.`stars`, buf)
             FfiConverterULong.write(value.`forks`, buf)
-            FfiConverterBoolean.write(value.`archived`, buf)
+            FfiConverterULong.write(value.`watchers`, buf)
+            FfiConverterULong.write(value.`openIssues`, buf)
+            FfiConverterULong.write(value.`openPulls`, buf)
+            FfiConverterOptionalString.write(value.`license`, buf)
+            FfiConverterSequenceString.write(value.`topics`, buf)
+            FfiConverterOptionalString.write(value.`primaryLanguage`, buf)
+            FfiConverterSequenceTypeLanguageShare.write(value.`languages`, buf)
+            FfiConverterULong.write(value.`pushedSecondsAgo`, buf)
+            FfiConverterULong.write(value.`createdSecondsAgo`, buf)
+            FfiConverterBoolean.write(value.`isArchived`, buf)
+            FfiConverterULong.write(value.`sizeKb`, buf)
+            FfiConverterOptionalString.write(value.`homepage`, buf)
+            FfiConverterOptionalString.write(value.`latestRelease`, buf)
+            FfiConverterOptionalULong.write(value.`latestReleaseSecondsAgo`, buf)
     }
 }
 
@@ -2972,6 +3104,38 @@ public object FfiConverterTypeDataSource: FfiConverterRustBuffer<DataSource> {
 /**
  * @suppress
  */
+public object FfiConverterOptionalULong: FfiConverterRustBuffer<kotlin.ULong?> {
+    override fun read(buf: ByteBuffer): kotlin.ULong? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterULong.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.ULong?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterULong.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.ULong?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterULong.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?> {
     override fun read(buf: ByteBuffer): kotlin.String? {
         if (buf.get().toInt() == 0) {
@@ -3110,6 +3274,62 @@ public object FfiConverterSequenceTypeLanguageColor: FfiConverterRustBuffer<List
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeLanguageColor.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeLanguageShare: FfiConverterRustBuffer<List<LanguageShare>> {
+    override fun read(buf: ByteBuffer): List<LanguageShare> {
+        val len = buf.getInt()
+        return List<LanguageShare>(len) {
+            FfiConverterTypeLanguageShare.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<LanguageShare>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeLanguageShare.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<LanguageShare>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeLanguageShare.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeRepoFacts: FfiConverterRustBuffer<List<RepoFacts>> {
+    override fun read(buf: ByteBuffer): List<RepoFacts> {
+        val len = buf.getInt()
+        return List<RepoFacts>(len) {
+            FfiConverterTypeRepoFacts.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<RepoFacts>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeRepoFacts.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<RepoFacts>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeRepoFacts.write(it, buf)
         }
     }
 }
