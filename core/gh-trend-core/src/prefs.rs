@@ -21,7 +21,8 @@ pub struct Preferences {
     pub remember_period: bool,
     /// `daily`, `weekly`, `monthly` or `all`.
     pub last_period: String,
-    pub last_language: Option<String>,
+    /// Empty means every language.
+    pub last_languages: Vec<String>,
 }
 
 impl Default for Preferences {
@@ -32,7 +33,7 @@ impl Default for Preferences {
             auto_refresh_minutes: 15,
             remember_period: true,
             last_period: "daily".to_string(),
-            last_language: None,
+            last_languages: Vec::new(),
         }
     }
 }
@@ -46,10 +47,15 @@ impl Preferences {
             self.last_period = "daily".to_string();
         }
         self.auto_refresh_minutes = self.auto_refresh_minutes.clamp(5, 180);
-        self.last_language = self
-            .last_language
-            .map(|language| language.trim().to_string())
-            .filter(|language| !language.is_empty());
+
+        let mut seen: Vec<String> = Vec::with_capacity(self.last_languages.len());
+        for language in self.last_languages.drain(..) {
+            let language = language.trim().to_string();
+            if !language.is_empty() && !seen.contains(&language) {
+                seen.push(language);
+            }
+        }
+        self.last_languages = seen;
         self
     }
 }
@@ -100,13 +106,13 @@ mod tests {
                 auto_refresh_minutes: 30,
                 remember_period: false,
                 last_period: "weekly".into(),
-                last_language: Some("Rust".into()),
+                last_languages: vec!["Rust".into(), "Go".into()],
             },
         )
         .unwrap();
 
         assert_eq!(load(&db).unwrap(), saved);
-        assert_eq!(saved.last_language.as_deref(), Some("Rust"));
+        assert_eq!(saved.last_languages, ["Rust", "Go"]);
     }
 
     #[test]
@@ -118,7 +124,7 @@ mod tests {
                 theme: "neon".into(),
                 auto_refresh_minutes: 600,
                 last_period: "hourly".into(),
-                last_language: Some("   ".into()),
+                last_languages: vec!["Rust".into(), " Rust ".into(), "  ".into()],
                 ..Preferences::default()
             },
         )
@@ -127,7 +133,7 @@ mod tests {
         assert_eq!(saved.theme, "system");
         assert_eq!(saved.auto_refresh_minutes, 180);
         assert_eq!(saved.last_period, "daily");
-        assert_eq!(saved.last_language, None);
+        assert_eq!(saved.last_languages, ["Rust"]);
     }
 
     #[test]

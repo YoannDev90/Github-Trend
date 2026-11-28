@@ -2327,7 +2327,10 @@ data class Preferences (
      */
     val `lastPeriod`: kotlin.String
     , 
-    val `lastLanguage`: kotlin.String?
+    /**
+     * Empty means every language.
+     */
+    val `lastLanguages`: List<kotlin.String>
     
 ){
     
@@ -2349,7 +2352,7 @@ public object FfiConverterTypePreferences: FfiConverterRustBuffer<Preferences> {
             FfiConverterUInt.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterString.read(buf),
-            FfiConverterOptionalString.read(buf),
+            FfiConverterSequenceString.read(buf),
         )
     }
 
@@ -2359,7 +2362,7 @@ public object FfiConverterTypePreferences: FfiConverterRustBuffer<Preferences> {
             FfiConverterUInt.allocationSize(value.`autoRefreshMinutes`) +
             FfiConverterBoolean.allocationSize(value.`rememberPeriod`) +
             FfiConverterString.allocationSize(value.`lastPeriod`) +
-            FfiConverterOptionalString.allocationSize(value.`lastLanguage`)
+            FfiConverterSequenceString.allocationSize(value.`lastLanguages`)
     )
 
     override fun write(value: Preferences, buf: ByteBuffer) {
@@ -2368,7 +2371,7 @@ public object FfiConverterTypePreferences: FfiConverterRustBuffer<Preferences> {
             FfiConverterUInt.write(value.`autoRefreshMinutes`, buf)
             FfiConverterBoolean.write(value.`rememberPeriod`, buf)
             FfiConverterString.write(value.`lastPeriod`, buf)
-            FfiConverterOptionalString.write(value.`lastLanguage`, buf)
+            FfiConverterSequenceString.write(value.`lastLanguages`, buf)
     }
 }
 
