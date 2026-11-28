@@ -83,6 +83,7 @@ kotlin {
             implementation(libs.androidx.activity.compose)
             implementation(libs.ktor.client.okhttp)
             implementation("net.java.dev.jna:jna:${libs.versions.jna.get()}@aar")
+            runtimeOnly(libs.slf4j.nop)
         }
 
         getByName("desktopMain").dependencies {
@@ -90,6 +91,7 @@ kotlin {
             implementation(libs.kotlinx.coroutines.swing)
             implementation(libs.ktor.client.okhttp)
             implementation(libs.jna)
+            runtimeOnly(libs.slf4j.nop)
         }
 
         getByName("desktopTest").dependencies {
