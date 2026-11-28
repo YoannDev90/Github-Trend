@@ -689,7 +689,7 @@ private fun RepoCard(
             Text(
                 rank.toString(),
                 style = MaterialTheme.typography.labelMedium,
-                color = scheme.outline,
+                color = scheme.onSurfaceVariant,
                 modifier = Modifier.width(20.dp).padding(top = 3.dp),
             )
 
