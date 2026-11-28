@@ -137,6 +137,11 @@ android {
     buildTypes {
         getByName("release") {
             isMinifyEnabled = false
+            // Preview APKs have to install without a release keystore; this is
+            // opt-in so a real release build can never pick the debug key.
+            if (providers.gradleProperty("previewSigning").isPresent) {
+                signingConfig = signingConfigs.getByName("debug")
+            }
         }
     }
 }

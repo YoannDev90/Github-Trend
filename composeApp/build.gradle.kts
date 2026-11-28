@@ -108,8 +108,6 @@ compose.desktop {
     application {
         mainClass = "dev.yoann.githubtrend.MainKt"
 
-        jvmArgs += listOf("-Djna.library.path=${nativeDir.get().asFile.absolutePath}")
-
         nativeDistributions {
             targetFormats(TargetFormat.Deb, TargetFormat.Rpm, TargetFormat.Dmg, TargetFormat.Msi)
             packageName = "GithubTrend"
@@ -126,8 +124,14 @@ compose.desktop {
 }
 
 // Make every JavaExec (including `:composeApp:run`) see the freshly built core.
+// The property is only set on `run`: the jpackage task is a JavaExec too, and it
+// would copy an absolute build path into the launcher config, where it shadows
+// the cdylib packaged in `resources/`.
 tasks.withType<JavaExec>().configureEach {
     dependsOn(syncRustLib)
+    if (name == "run") {
+        systemProperty("jna.library.path", nativeDir.get().asFile.absolutePath)
+    }
 }
 
 tasks.withType<Test>().configureEach {

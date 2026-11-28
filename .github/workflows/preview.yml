@@ -1,0 +1,83 @@
+name: Preview release
+
+# Hand-made test build published as a GitHub pre-release.
+# Nothing here is production: the APK is signed with the debug key and the
+# desktop package is unsigned, so both are install-at-your-own-risk builds.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  preview:
+    name: Build and publish preview
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install SDK 37, build-tools and the NDK
+        run: |
+          sdkmanager=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
+          yes | "$sdkmanager" --licenses > /dev/null || true
+          "$sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" "ndk;29.0.14206865"
+
+      - name: Add the Rust Android targets
+        run: rustup target add aarch64-linux-android x86_64-linux-android
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install the deb packaging helper
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fakeroot
+
+      - name: Tests, desktop package and preview APK
+        run: |
+          ./gradlew :composeApp:desktopTest :composeApp:packageDeb \
+                    :androidApp:assembleRelease \
+                    -PrustProfile=release -PpreviewSigning=true --no-daemon
+
+      - name: Collect artefacts
+        run: |
+          set -eu
+          sha=$(git rev-parse --short HEAD)
+          mkdir dist
+          cp androidApp/build/outputs/apk/release/androidApp-release.apk "dist/github-trend-$sha-android.apk"
+          cp composeApp/build/compose/binaries/main/deb/*.deb "dist/github-trend-$sha-linux.deb"
+          tar -czf "dist/github-trend-$sha-linux.tar.gz" \
+            -C composeApp/build/compose/binaries/main/app GithubTrend
+          ( cd dist && sha256sum ./* > SHA256SUMS )
+          ls -lh dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview-artefacts
+          path: dist/*
+
+      - name: Publish pre-release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          sha=$(git rev-parse --short HEAD)
+          tag="preview-${{ github.run_number }}"
+          gh release create "$tag" dist/* \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --title "Preview $sha (build ${{ github.run_number }})" \
+            --notes "Testing build from \`$GITHUB_SHA\` on branch \`$GITHUB_REF_NAME\`.
+
+          **Android** — download \`github-trend-$sha-android.apk\` and sideload it
+          (arm64-v8a and x86_64). It is signed with the debug key, so Android will
+          warn about an unknown source and it cannot replace a Play Store install.
+
+          **Linux** — \`sudo dpkg -i github-trend-$sha-linux.deb\`, or untar
+          \`github-trend-$sha-linux.tar.gz\` and run \`GithubTrend/bin/GithubTrend\`.
+          The bundle is not signed.
+
+          Known gaps: iOS is not wired at all, and nothing here has been run on a
+          physical Android device yet. Checksums are in \`SHA256SUMS\`."
