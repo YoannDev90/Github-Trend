@@ -9,6 +9,7 @@ import dev.yoann.githubtrend.core.DataSource
 import dev.yoann.githubtrend.core.CacheStats
 import dev.yoann.githubtrend.core.CacheTable
 import dev.yoann.githubtrend.core.Preferences
+import dev.yoann.githubtrend.core.RepoDetails
 import dev.yoann.githubtrend.core.TrendingRepo
 import dev.yoann.githubtrend.data.CoreGateway
 import kotlinx.coroutines.CoroutineScope
@@ -38,6 +39,8 @@ data class TrendingUiState(
     val dismissed: List<String> = emptyList(),
     val prefs: Preferences = Preferences("system", false, 15u, true, "daily", emptyList()),
     val stats: CacheStats? = null,
+    /** slug -> licence, topics, last-push age. */
+    val details: Map<String, RepoDetails> = emptyMap(),
 ) {
     /**
      * Feed languages first (most represented first), then the whole catalogue.
@@ -182,6 +185,24 @@ class TrendingStore(
     }
 
     /** Hiding is local and instant: the row disappears, the feed keeps it. */
+    /**
+     * Enriches the visible rows, twelve at a time and one after the other: the
+     * REST quota is 60 requests an hour for an anonymous caller.
+     */
+    fun loadDetails(repos: List<TrendingRepo>) {
+        val missing = repos.filter { it.fullName !in state.details }.take(12)
+        if (missing.isEmpty()) return
+
+        scope.launch {
+            missing.forEach { repo ->
+                runCatching { gateway.repoDetails(repo.owner, repo.repoName) }
+                    .onSuccess { details ->
+                        state = state.copy(details = state.details + (repo.fullName to details))
+                    }
+            }
+        }
+    }
+
     fun dismiss(repo: TrendingRepo) {
         val slug = repo.fullName
         if (slug in state.dismissed) return

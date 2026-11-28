@@ -57,4 +57,10 @@
     <string name="clear">Vider</string>
     <string name="about">À propos</string>
     <string name="version">Version %1$s</string>
+    <string name="updated_hours">maj il y a %1$d h</string>
+    <string name="updated_yesterday">maj hier</string>
+    <string name="updated_days">maj il y a %1$d j</string>
+    <string name="updated_weeks">maj il y a %1$d sem.</string>
+    <string name="updated_months">maj il y a %1$d mois</string>
+    <string name="updated_years">maj il y a %1$d ans</string>
 </resources>

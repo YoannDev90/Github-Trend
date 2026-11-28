@@ -64,6 +64,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import dev.yoann.githubtrend.core.DataSource
+import dev.yoann.githubtrend.core.RepoDetails
 import dev.yoann.githubtrend.core.TrendingRepo
 import dev.yoann.githubtrend.resources.Res
 import dev.yoann.githubtrend.resources.all_languages
@@ -83,6 +84,12 @@ import dev.yoann.githubtrend.resources.refresh
 import dev.yoann.githubtrend.resources.hidden_count
 import dev.yoann.githubtrend.resources.repo_count
 import dev.yoann.githubtrend.resources.restore
+import dev.yoann.githubtrend.resources.updated_days
+import dev.yoann.githubtrend.resources.updated_hours
+import dev.yoann.githubtrend.resources.updated_months
+import dev.yoann.githubtrend.resources.updated_weeks
+import dev.yoann.githubtrend.resources.updated_years
+import dev.yoann.githubtrend.resources.updated_yesterday
 import dev.yoann.githubtrend.resources.retry
 import dev.yoann.githubtrend.resources.search_placeholder
 import dev.yoann.githubtrend.resources.source_cache
@@ -100,6 +107,9 @@ fun TrendingScreen(store: TrendingStore, account: AccountStore) {
 
     LaunchedEffect(accountState.signedIn, state.repos) {
         account.seedActions(state.repos)
+    }
+    LaunchedEffect(state.repos) {
+        store.loadDetails(state.repos)
     }
     DeviceCodeDialog(accountState, onCancel = account::cancelSignIn)
 
@@ -500,6 +510,7 @@ private fun TrendingContent(
                             rank = index + 1,
                             compact = compact,
                             account = account,
+                            details = state.details[repo.fullName],
                             onDismiss = { onDismiss(repo) },
                         )
                         }
@@ -541,6 +552,33 @@ private fun SearchField(value: String, onValueChange: (String) -> Unit) {
         },
         textStyle = MaterialTheme.typography.bodyMedium,
     )
+}
+
+@Composable
+private fun Pill(label: String, content: Color, background: Color) {
+    Surface(shape = RoundedCornerShape(6.dp), color = background, contentColor = content) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+        )
+    }
+}
+
+/** Coarse age, in the same spirit as the old client's "updated …". */
+@Composable
+private fun updatedLabel(secondsAgo: ULong): String? {
+    val seconds = secondsAgo.toLong()
+    return when {
+        seconds < 3_600 -> null
+        seconds < 86_400 -> stringResource(Res.string.updated_hours, seconds / 3_600)
+        seconds < 172_800 -> stringResource(Res.string.updated_yesterday)
+        seconds < 604_800 -> stringResource(Res.string.updated_days, seconds / 86_400)
+        seconds < 2_419_200 -> stringResource(Res.string.updated_weeks, seconds / 604_800)
+        seconds < 31_536_000 -> stringResource(Res.string.updated_months, seconds / 2_592_000)
+        else -> stringResource(Res.string.updated_years, seconds / 31_536_000)
+    }
 }
 
 @Composable
@@ -600,6 +638,7 @@ private fun RepoCard(
     rank: Int,
     compact: Boolean,
     account: AccountStore,
+    details: RepoDetails?,
     onDismiss: () -> Unit,
 ) {
     val uriHandler = LocalUriHandler.current
@@ -666,6 +705,15 @@ private fun RepoCard(
                     )
                 }
 
+                if (!details?.topics.isNullOrEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        details!!.topics.take(if (compact) 2 else 4).forEach { topic ->
+                            Pill(topic, scheme.onSurfaceVariant, scheme.surfaceVariant.copy(alpha = 0.6f))
+                        }
+                    }
+                }
+
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     repo.language?.let { language ->
@@ -673,6 +721,20 @@ private fun RepoCard(
                         Spacer(Modifier.width(6.dp))
                         Text(language, style = MaterialTheme.typography.labelMedium)
                         Spacer(Modifier.width(16.dp))
+                    }
+
+                    details?.license?.let { license ->
+                        Pill(license, scheme.onSurfaceVariant, scheme.surfaceVariant.copy(alpha = 0.6f))
+                        Spacer(Modifier.width(12.dp))
+                    }
+
+                    details?.let { updatedLabel(it.updatedSecondsAgo) }?.let { label ->
+                        Text(
+                            label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = scheme.outline,
+                        )
+                        Spacer(Modifier.width(12.dp))
                     }
 
                     StarGlyph(scheme.onSurfaceVariant, Modifier.size(12.dp))

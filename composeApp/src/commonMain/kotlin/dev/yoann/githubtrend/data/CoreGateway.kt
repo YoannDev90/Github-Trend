@@ -8,6 +8,7 @@ import dev.yoann.githubtrend.core.RepoActionState
 import dev.yoann.githubtrend.core.GhTrendCore
 import dev.yoann.githubtrend.core.LanguageColor
 import dev.yoann.githubtrend.core.Preferences
+import dev.yoann.githubtrend.core.RepoDetails
 import dev.yoann.githubtrend.core.TrendingRepo
 import dev.yoann.githubtrend.core.TrendingResult
 import kotlinx.coroutines.withContext
@@ -47,6 +48,10 @@ class CoreGateway(dataDir: String = appDataDirectory()) : AutoCloseable {
 
     suspend fun clearCache(table: CacheTable): Long =
         withContext(ioDispatcher) { core.clearCache(table).toLong() }
+
+    /** Licence, topics, last-push age; cached an hour inside the core. */
+    suspend fun repoDetails(owner: String, name: String, force: Boolean = false): RepoDetails =
+        withContext(ioDispatcher) { core.repoDetails(owner, name, force) }
 
     // ── Preferences ────────────────────────────────────────────────────────
 
