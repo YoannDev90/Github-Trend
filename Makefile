@@ -5,13 +5,15 @@ GRADLE ?= ./gradlew
 RUST_LIB := core/target/debug/libgh_trend_core.so
 BINDINGS_OUT := composeApp/src/commonMain/kotlin
 
-.PHONY: help core-test core-build bindings desktop-run android-build clean
+.PHONY: help core-test core-build bindings desktop-run android-build install-linux install-android clean
 
 help:
 	@echo "core-test      run the Rust unit tests"
 	@echo "bindings       regenerate the Kotlin UniFFI bindings from the built cdylib"
 	@echo "desktop-run    run the Compose desktop app (builds the core first)"
 	@echo "android-build  assemble the debug APK (needs ANDROID_HOME, the NDK and the Rust Android targets)"
+	@echo "install-linux  install the newest published build in ~/.local (scripts/install.sh)"
+	@echo "install-android  install the newest published APK over adb"
 	@echo "clean          remove Rust and Gradle build outputs"
 
 core-test:
@@ -32,6 +34,12 @@ desktop-run:
 
 android-build:
 	$(GRADLE) :androidApp:assembleDebug
+
+install-linux:
+	./scripts/install.sh
+
+install-android:
+	./scripts/install.sh --platform android
 
 clean:
 	cd core && $(CARGO) clean

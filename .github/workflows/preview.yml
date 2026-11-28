@@ -50,6 +50,7 @@ jobs:
           mkdir dist
           cp androidApp/build/outputs/apk/release/androidApp-release.apk "dist/github-trend-$sha-android.apk"
           cp composeApp/build/compose/binaries/main/deb/*.deb "dist/github-trend-$sha-linux.deb"
+          cp scripts/install.sh dist/install.sh
           tar -czf "dist/github-trend-$sha-linux.tar.gz" \
             -C composeApp/build/compose/binaries/main/app GithubTrend
           ( cd dist && sha256sum ./* > SHA256SUMS )
@@ -67,19 +68,40 @@ jobs:
           set -eu
           sha=$(git rev-parse --short HEAD)
           tag="preview-${{ github.run_number }}"
+          cat > notes.md <<EOF
+          Testing build from \`$GITHUB_SHA\` on branch \`$GITHUB_REF_NAME\`.
+
+          ## Install
+
+          Linux desktop (checksum-checked, installs to ~/.local, adds a menu entry):
+
+          \`\`\`
+          curl -fsSL https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/install.sh | bash
+          \`\`\`
+
+          Android, over adb:
+
+          \`\`\`
+          curl -fsSL https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/install.sh -o install.sh
+          bash install.sh --platform android
+          \`\`\`
+
+          Both accept \`--uninstall\`, \`--with-deps\` (installs the missing
+          system libraries with pacman/apt/dnf/zypper) and \`--help\`.
+
+          Or grab a file directly:
+
+          - \`github-trend-$sha-android.apk\` — sideload it (arm64-v8a, x86_64).
+            Signed with the debug key, so Android warns about an unknown source
+            and it cannot replace a Play Store install.
+          - \`github-trend-$sha-linux.deb\` — \`sudo dpkg -i\`.
+          - \`github-trend-$sha-linux.tar.gz\` — untar and run
+            \`GithubTrend/bin/GithubTrend\`.
+
+          Checksums are in \`SHA256SUMS\`. Known gap: iOS is not wired at all.
+          EOF
           gh release create "$tag" dist/* \
             --target "$GITHUB_SHA" \
             --prerelease \
             --title "Preview $sha (build ${{ github.run_number }})" \
-            --notes "Testing build from \`$GITHUB_SHA\` on branch \`$GITHUB_REF_NAME\`.
-
-          **Android** — download \`github-trend-$sha-android.apk\` and sideload it
-          (arm64-v8a and x86_64). It is signed with the debug key, so Android will
-          warn about an unknown source and it cannot replace a Play Store install.
-
-          **Linux** — \`sudo dpkg -i github-trend-$sha-linux.deb\`, or untar
-          \`github-trend-$sha-linux.tar.gz\` and run \`GithubTrend/bin/GithubTrend\`.
-          The bundle is not signed.
-
-          Known gaps: iOS is not wired at all, and nothing here has been run on a
-          physical Android device yet. Checksums are in \`SHA256SUMS\`."
+            --notes-file notes.md

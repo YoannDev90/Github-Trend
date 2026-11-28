@@ -17,6 +17,33 @@ Desktop and mobile client for GitHub Trending. Rust core, Compose Multiplatform 
 Not ported yet (the previous release had them): GitHub login / starring / watching,
 per-repository detail screen, image disk cache, settings screen.
 
+## Install a published build
+
+`scripts/install.sh` downloads a release, checks it against its `SHA256SUMS`,
+installs it and adds a launcher:
+
+```bash
+bash scripts/install.sh                     # newest build, desktop, ~/.local
+bash scripts/install.sh --platform android  # newest build over adb
+bash scripts/install.sh --uninstall
+```
+
+On desktop it unpacks to `~/.local/opt/GithubTrend`, writes
+`~/.local/bin/github-trend` and a `.desktop` entry. Useful flags:
+`--version TAG`, `--prefix DIR`, `--file TARBALL` (install a local build),
+`--with-deps` (installs missing shared libraries through pacman/apt/dnf/zypper),
+`--skip-deps-check`, `--skip-desktop-entry`. After installing, it looks for
+unresolved `ldd` dependencies and prints the exact package command for your
+distribution instead of failing mysteriously at startup.
+
+The desktop bundles are Linux x86_64 only: jpackage cannot cross-build a JRE.
+Android ships one `.so` per ABI, so the APK runs on `arm64-v8a` and `x86_64`.
+
+The `.deb` and the tarball hold the same tree; the tarball is the one for
+non-Debian systems (Arch, Fedora). If the window stays blank on a machine
+without working GL, force software rendering by adding
+`java-options=-Dskiko.renderApi=SOFTWARE` to `lib/app/GithubTrend.cfg`.
+
 ## Build and run
 
 Requirements: Rust (stable), JDK 21, and the Android SDK with
@@ -45,7 +72,7 @@ Without `make`:
 ```bash
 cd core && cargo build
 ./gradlew :composeApp:run                 # desktop
-./gradlew :composeApp:assembleDebug       # android
+./gradlew :androidApp:assembleDebug      # android
 ```
 
 ## Architecture
