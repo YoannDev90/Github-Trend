@@ -83,7 +83,6 @@
     <string name="age_weeks">il y a %1$d sem</string>
     <string name="age_months">il y a %1$d mois</string>
     <string name="age_years">il y a %1$d ans</string>
-    <string name="share_of_code">%1$s %%</string>
     <string name="bytes_kb">%1$s Ko</string>
     <string name="bytes_mb">%1$s Mo</string>
 </resources>

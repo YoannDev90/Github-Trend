@@ -52,12 +52,13 @@ import dev.yoann.githubtrend.resources.details
 import dev.yoann.githubtrend.resources.dismiss
 import dev.yoann.githubtrend.resources.forks_label
 import dev.yoann.githubtrend.resources.issues_label
+import dev.yoann.githubtrend.resources.no_release
 import dev.yoann.githubtrend.resources.open
 import dev.yoann.githubtrend.resources.issues_label
+import dev.yoann.githubtrend.resources.no_release
 import dev.yoann.githubtrend.resources.pulls_label
 import dev.yoann.githubtrend.resources.push_label
 import dev.yoann.githubtrend.resources.release_label
-import dev.yoann.githubtrend.resources.share_of_code
 import dev.yoann.githubtrend.resources.size_label
 import dev.yoann.githubtrend.resources.stars_label
 import dev.yoann.githubtrend.resources.topics_label
@@ -252,7 +253,7 @@ private fun RepoFacts.tiles(): List<Pair<String, String>> = listOf(
     stringResource(Res.string.size_label) to bytesLabel(sizeKb),
     stringResource(Res.string.created_label) to ageText(createdSecondsAgo),
     stringResource(Res.string.push_label) to ageText(pushedSecondsAgo),
-    stringResource(Res.string.release_label) to (latestRelease ?: "—"),
+    stringResource(Res.string.release_label) to (latestRelease ?: stringResource(Res.string.no_release)),
 )
 
 /** Pull requests can legitimately be zero, and zero is a fact worth showing. */
@@ -273,7 +274,7 @@ private fun LanguageLegendRow(share: LanguageShare, colors: Map<String, String>)
             modifier = Modifier.weight(1f),
         )
         Text(
-            stringResource(Res.string.share_of_code, oneDecimal(share.percent)),
+            percentLabel(share.percent),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -386,6 +387,10 @@ fun bytesLabel(kilobytes: ULong): String = when {
     )
     else -> stringResource(Res.string.bytes_kb, kilobytes.toString())
 }
+
+/** "90.8 %". Built here rather than in a format string: a literal `%%` in a
+ * resource is not consistently collapsed across Compose targets. */
+fun percentLabel(percent: Double): String = oneDecimal(percent) + " %"
 
 /** 56.94 -> "56.9", 100.0 -> "100". */
 fun oneDecimal(value: Double): String {
