@@ -20,6 +20,7 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 tracing-appender.workspace = true
 uniffi = { workspace = true, features = ["cli"] }
+aes-gcm = "0.10"
 
 [dev-dependencies]
 tempfile = "3"

@@ -15,6 +15,7 @@ mod logging;
 mod model;
 mod text;
 mod trending;
+mod vault;
 
 pub use client::{CoreInfo, GhTrendCore};
 pub use db::{CacheStats, CacheTable};
