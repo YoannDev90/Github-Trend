@@ -411,7 +411,7 @@ private fun TrendingContent(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         itemsIndexed(visible, key = { _, repo -> repo.fullName }) { index, repo ->
-                            RepoCard(repo, state.colors[repo.language], index + 1)
+                            RepoCard(repo, state.colors[repo.language], index + 1, compact)
                         }
                 }
             }
@@ -481,7 +481,7 @@ private fun RefreshButton(busy: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun RepoCard(repo: TrendingRepo, languageColor: String?, rank: Int) {
+private fun RepoCard(repo: TrendingRepo, languageColor: String?, rank: Int, compact: Boolean) {
     val uriHandler = LocalUriHandler.current
     val scheme = MaterialTheme.colorScheme
     val accent = parseHexColor(languageColor) ?: scheme.primary
