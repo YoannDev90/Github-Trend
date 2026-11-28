@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -12,17 +13,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -48,8 +50,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import dev.yoann.githubtrend.core.DataSource
@@ -166,13 +171,15 @@ private fun FilterRail(
 
         var languageQuery by remember { mutableStateOf("") }
         val needle = languageQuery.trim()
-        val railLanguages = state.languages.filter {
-            needle.isEmpty() || it.contains(needle, ignoreCase = true)
+        // The rail opens on the languages the feed actually uses. The 700-name
+        // catalogue is only worth showing once you search for something.
+        val railLanguages = if (needle.isEmpty()) {
+            state.quickLanguages
+        } else {
+            state.languages.filter { it.contains(needle, ignoreCase = true) }
         }
-        if (state.languages.size >= LANGUAGE_FILTER_THRESHOLD) {
-            LanguageFilterField(languageQuery) { languageQuery = it }
-            Spacer(Modifier.height(6.dp))
-        }
+        LanguageFilterField(languageQuery) { languageQuery = it }
+        Spacer(Modifier.height(6.dp))
 
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             item {
@@ -319,7 +326,7 @@ private fun TrendingContent(
 
     Column(modifier.padding(horizontal = if (compact) 14.dp else 24.dp)) {
         Row(
-            Modifier.fillMaxWidth().padding(top = if (compact) 18.dp else 24.dp, bottom = 12.dp),
+            Modifier.fillMaxWidth().padding(top = if (compact) 18.dp else 22.dp, bottom = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
@@ -395,19 +402,17 @@ private fun TrendingContent(
                 visible.isEmpty() -> EmptyState(onRefresh)
                 else -> LazyColumn(
                     Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(top = 6.dp, bottom = 32.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(top = 2.dp, bottom = 32.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(visible, key = { it.fullName }) { repo ->
-                        RepoCard(repo, state.colors[repo.language])
+                    itemsIndexed(visible, key = { _, repo -> repo.fullName }) { index, repo ->
+                        RepoCard(repo, state.colors[repo.language], index + 1)
                     }
                 }
             }
         }
     }
 }
-
-private const val LANGUAGE_FILTER_THRESHOLD = 12
 
 @Composable
 private fun LanguageFilterField(value: String, onValueChange: (String) -> Unit) {
@@ -470,49 +475,51 @@ private fun RefreshButton(busy: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun RepoCard(repo: TrendingRepo, languageColor: String?) {
+private fun RepoCard(repo: TrendingRepo, languageColor: String?, rank: Int) {
     val uriHandler = LocalUriHandler.current
-    val accent = parseHexColor(languageColor) ?: MaterialTheme.colorScheme.primary
+    val scheme = MaterialTheme.colorScheme
+    val accent = parseHexColor(languageColor) ?: scheme.primary
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
 
     Card(
-        modifier = Modifier.fillMaxWidth().clip(CardShape).clickable {
-            uriHandler.openUri(repo.repositoryUrl)
-        },
+        modifier = Modifier.fillMaxWidth()
+            .clip(CardShape)
+            .hoverable(interaction)
+            .clickable { uriHandler.openUri(repo.repositoryUrl) },
         shape = CardShape,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        colors = CardDefaults.cardColors(
+            containerColor = if (hovered) scheme.surfaceVariant.copy(alpha = 0.5f) else scheme.surface,
+        ),
+        border = BorderStroke(1.dp, scheme.outlineVariant),
     ) {
-        Column {
-            repo.bannerUrl?.let { banner ->
-                AsyncImage(
-                    model = banner,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxWidth().aspectRatio(3.2f).heightIn(max = 150.dp),
-                )
-            }
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Text(
+                rank.toString(),
+                style = MaterialTheme.typography.labelMedium,
+                color = scheme.outline,
+                modifier = Modifier.width(20.dp).padding(top = 3.dp),
+            )
 
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+            Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        repo.owner,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        " / ",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.outline,
-                    )
-                    Text(
-                        repo.repoName,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        buildAnnotatedString {
+                            withStyle(SpanStyle(color = scheme.onSurfaceVariant)) {
+                                append(repo.owner)
+                                append(" / ")
+                            }
+                            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) {
+                                append(repo.repoName)
+                            }
+                        },
+                        style = MaterialTheme.typography.titleSmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
                     )
-                    Spacer(Modifier.weight(1f))
                     if (repo.starsGained > 0uL) {
+                        Spacer(Modifier.width(10.dp))
                         Text(
                             "+${compactCount(repo.starsGained.toLong())}",
                             style = MaterialTheme.typography.labelMedium,
@@ -523,39 +530,39 @@ private fun RepoCard(repo: TrendingRepo, languageColor: String?) {
                 }
 
                 repo.description?.takeIf { it.isNotBlank() }?.let { description ->
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(3.dp))
                     Text(
                         description,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = scheme.onSurfaceVariant,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
 
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     repo.language?.let { language ->
-                        Box(Modifier.size(9.dp).clip(CircleShape).background(accent))
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(accent))
                         Spacer(Modifier.width(6.dp))
                         Text(language, style = MaterialTheme.typography.labelMedium)
-                        Spacer(Modifier.width(14.dp))
+                        Spacer(Modifier.width(16.dp))
                     }
 
-                    StarGlyph(MaterialTheme.colorScheme.onSurfaceVariant, Modifier.size(12.dp))
+                    StarGlyph(scheme.onSurfaceVariant, Modifier.size(12.dp))
                     Spacer(Modifier.width(4.dp))
                     Text(
                         compactCount(repo.stars.toLong()),
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = scheme.onSurfaceVariant,
                     )
-                    Spacer(Modifier.width(12.dp))
-                    ForkGlyph(MaterialTheme.colorScheme.onSurfaceVariant, Modifier.size(12.dp))
+                    Spacer(Modifier.width(14.dp))
+                    ForkGlyph(scheme.onSurfaceVariant, Modifier.size(12.dp))
                     Spacer(Modifier.width(4.dp))
                     Text(
                         compactCount(repo.forks.toLong()),
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = scheme.onSurfaceVariant,
                     )
 
                     Spacer(Modifier.weight(1f))
@@ -567,9 +574,9 @@ private fun RepoCard(repo: TrendingRepo, languageColor: String?) {
                                     model = builder.avatarUrl,
                                     contentDescription = builder.login,
                                     contentScale = ContentScale.Crop,
-                                    modifier = Modifier.size(20.dp).clip(CircleShape).border(
+                                    modifier = Modifier.size(18.dp).clip(CircleShape).border(
                                         1.dp,
-                                        MaterialTheme.colorScheme.outlineVariant,
+                                        scheme.outlineVariant,
                                         CircleShape,
                                     ),
                                 )
@@ -578,16 +585,19 @@ private fun RepoCard(repo: TrendingRepo, languageColor: String?) {
                                 Text(
                                     "+${repo.builders.size - 5}",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = scheme.onSurfaceVariant,
                                     modifier = Modifier.align(Alignment.CenterVertically),
                                 )
                             }
                         }
-                        Spacer(Modifier.width(10.dp))
+                        Spacer(Modifier.width(12.dp))
                     }
 
-                    TextButton(onClick = { uriHandler.openUri(repo.repositoryUrl) }) {
-                        OpenGlyph(MaterialTheme.colorScheme.primary, Modifier.size(11.dp))
+                    TextButton(
+                        onClick = { uriHandler.openUri(repo.repositoryUrl) },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    ) {
+                        OpenGlyph(scheme.primary, Modifier.size(11.dp))
                         Spacer(Modifier.width(5.dp))
                         Text(stringResource(Res.string.open), style = MaterialTheme.typography.labelMedium)
                     }

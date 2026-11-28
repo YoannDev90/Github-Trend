@@ -59,6 +59,24 @@ jobs:
           ( cd dist && sha256sum ./* > SHA256SUMS )
           ls -lh dist
 
+      # Keeps a visual of the real desktop build in the run, so a UI change can be
+      # reviewed without installing anything. Skiko falls back to software
+      # rendering under Xvfb.
+      - name: Screenshot the desktop app
+        run: |
+          set -eu
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb imagemagick fonts-dejavu-core
+          Xvfb :99 -screen 0 1440x960x24 >/dev/null 2>&1 &
+          sleep 2
+          export DISPLAY=:99 XDG_DATA_HOME=/tmp/shot
+          mkdir -p /tmp/shot
+          ./composeApp/build/compose/binaries/main/app/GithubTrend/bin/GithubTrend >/tmp/app.log 2>&1 &
+          app=$!
+          sleep 25
+          import -window root dist/ui.png || true
+          kill $app 2>/dev/null || true
+          ls -l dist/ui.png || tail -30 /tmp/app.log
+
       - uses: actions/upload-artifact@v4
         with:
           name: preview-artefacts
