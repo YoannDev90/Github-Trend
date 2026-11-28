@@ -24,8 +24,12 @@ Desktop and mobile client for GitHub Trending. Rust core, Compose Multiplatform 
   counter as a tile, topics, and the star/watch/hide actions
 - Themes: system, light, dark and a true-black OLED palette, plus a theme editor with
   eight accents, a custom hex field and a live preview of the feed
-- Settings: auto-refresh and its interval, remember the last period, and the cache
-  with its entry counts and a way to empty each table
+- Settings covering everything the core can be tuned to: appearance and density,
+  avatars and the language bar, auto-refresh, the detail enrichment budget, both
+  cache lifetimes, request timeout and retries, and the log level
+- Logging good enough to debug from a user's machine: one rotating file per day
+  (fourteen kept), a line per HTTP request with status, duration, attempt and
+  remaining quota, a panic hook, and a live viewer in the settings dialog
 - Instant paint from the local SQLite cache, then refresh in the background
 - Honest source badge: live, cached, or offline copy when the network fails
 - Adaptive layout: side rail on wide windows, stacked filters on phones

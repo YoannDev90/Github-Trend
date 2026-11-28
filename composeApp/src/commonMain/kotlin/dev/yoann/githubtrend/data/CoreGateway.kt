@@ -64,6 +64,11 @@ class CoreGateway(dataDir: String = appDataDirectory()) : AutoCloseable {
     suspend fun savePreferences(preferences: Preferences): Preferences =
         withContext(ioDispatcher) { core.savePreferences(preferences) }
 
+    suspend fun logTail(lines: Int): String =
+        withContext(ioDispatcher) { core.logTail(lines.toUInt()) }
+
+    suspend fun logFile(): String = withContext(ioDispatcher) { core.logFile() }
+
     // ── GitHub account ─────────────────────────────────────────────────────
 
     suspend fun authSession(): AuthSession? = withContext(ioDispatcher) { core.authSession() }

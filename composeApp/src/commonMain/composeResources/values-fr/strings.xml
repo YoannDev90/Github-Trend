@@ -91,4 +91,26 @@
     <string name="accent_auto">Auto</string>
     <string name="preview_label">Aperçu</string>
     <string name="theme_reset">Réinitialiser l\'accent</string>
+    <string name="density">Densité</string>
+    <string name="density_comfortable">Confortable</string>
+    <string name="density_compact">Compact</string>
+    <string name="show_avatars">Avatars des contributeurs</string>
+    <string name="show_language_mix">Barre de répartition des langages</string>
+    <string name="feed_section">Flux</string>
+    <string name="enrichment">Enrichissement des détails</string>
+    <string name="enrichment_hint">Combien de lignes reçoivent compteurs, thèmes et licences. 0 désactive.</string>
+    <string name="off">Désactivé</string>
+    <string name="cache_ttl">Durées de cache</string>
+    <string name="trending_ttl">Flux trending</string>
+    <string name="details_ttl">Détails des dépôts</string>
+    <string name="network">Réseau</string>
+    <string name="timeout">Délai d\'expiration</string>
+    <string name="retries">Tentatives</string>
+    <string name="logs">Journaux</string>
+    <string name="log_level">Niveau</string>
+    <string name="view_log">Voir le journal</string>
+    <string name="log_title">Journal</string>
+    <string name="paths">Chemins</string>
+    <string name="database_label">Base de données</string>
+    <string name="data_dir">Dossier de données</string>
 </resources>

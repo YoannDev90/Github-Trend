@@ -8,6 +8,7 @@ import dev.yoann.githubtrend.core.CoreException
 import dev.yoann.githubtrend.core.DataSource
 import dev.yoann.githubtrend.core.CacheStats
 import dev.yoann.githubtrend.core.CacheTable
+import dev.yoann.githubtrend.core.CoreInfo
 import dev.yoann.githubtrend.core.Preferences
 import dev.yoann.githubtrend.core.RepoFacts
 import dev.yoann.githubtrend.core.TrendingRepo
@@ -37,7 +38,24 @@ data class TrendingUiState(
     val error: String? = null,
     /** Repositories the user hid, oldest first. */
     val dismissed: List<String> = emptyList(),
-    val prefs: Preferences = Preferences("system", null, false, 15u, true, "daily", emptyList()),
+    val prefs: Preferences = Preferences(
+        theme = "system",
+        accent = null,
+        autoRefresh = false,
+        autoRefreshMinutes = 15u,
+        rememberPeriod = true,
+        lastPeriod = "daily",
+        lastLanguages = emptyList(),
+        density = "comfortable",
+        showAvatars = true,
+        showLanguageMix = true,
+        enrichmentLimit = 20u,
+        trendingCacheHours = 3u,
+        detailsCacheHours = 6u,
+        requestTimeoutSeconds = 20u,
+        maxRetries = 2u,
+        logLevel = "info",
+    ),
     val stats: CacheStats? = null,
     /** slug -> counters, licence, topics, language mix, dates. */
     val facts: Map<String, RepoFacts> = emptyMap(),
@@ -103,6 +121,7 @@ class TrendingStore(
         private set
 
     val appVersion: String = gateway.info.version
+    val info: CoreInfo = gateway.info
 
     private var loadJob: Job? = null
     private var started = false
@@ -193,7 +212,9 @@ class TrendingStore(
      * so a full feed costs one point of quota.
      */
     fun loadFacts(repos: List<TrendingRepo>) {
-        val missing = repos.map { it.fullName }.filter { it !in state.facts }.take(40)
+        val budget = state.prefs.enrichmentLimit.toInt()
+        if (budget == 0) return
+        val missing = repos.map { it.fullName }.filter { it !in state.facts }.take(budget)
         if (missing.isEmpty()) return
 
         scope.launch {
@@ -270,6 +291,9 @@ class TrendingStore(
             }
         }
     }
+
+    suspend fun logTail(lines: Int): String =
+        runCatching { gateway.logTail(lines) }.getOrDefault("")
 
     fun refreshStats() {
         scope.launch {

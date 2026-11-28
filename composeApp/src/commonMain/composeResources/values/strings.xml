@@ -91,4 +91,26 @@
     <string name="accent_auto">Auto</string>
     <string name="preview_label">Preview</string>
     <string name="theme_reset">Reset the accent</string>
+    <string name="density">Density</string>
+    <string name="density_comfortable">Comfortable</string>
+    <string name="density_compact">Compact</string>
+    <string name="show_avatars">Contributor avatars</string>
+    <string name="show_language_mix">Language mix bar</string>
+    <string name="feed_section">Feed</string>
+    <string name="enrichment">Detail enrichment</string>
+    <string name="enrichment_hint">How many rows get counters, topics and licences. 0 turns it off.</string>
+    <string name="off">Off</string>
+    <string name="cache_ttl">Cache lifetimes</string>
+    <string name="trending_ttl">Trending feed</string>
+    <string name="details_ttl">Repository details</string>
+    <string name="network">Network</string>
+    <string name="timeout">Request timeout</string>
+    <string name="retries">Retries</string>
+    <string name="logs">Logs</string>
+    <string name="log_level">Level</string>
+    <string name="view_log">View the log</string>
+    <string name="log_title">Log</string>
+    <string name="paths">Paths</string>
+    <string name="database_label">Database</string>
+    <string name="data_dir">Data directory</string>
 </resources>

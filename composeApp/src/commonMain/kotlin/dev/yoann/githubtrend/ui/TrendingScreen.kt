@@ -64,6 +64,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import dev.yoann.githubtrend.core.DataSource
+import dev.yoann.githubtrend.core.Preferences
 import dev.yoann.githubtrend.core.RepoFacts
 import dev.yoann.githubtrend.core.TrendingRepo
 import dev.yoann.githubtrend.resources.Res
@@ -117,15 +118,11 @@ fun TrendingScreen(store: TrendingStore, account: AccountStore) {
         SettingsDialog(
             prefs = state.prefs,
             stats = state.stats,
+            info = store.info,
             appVersion = store.appVersion,
-            onTheme = { theme -> store.updatePrefs { it.copy(theme = theme) } },
-            onAccent = { hex -> store.updatePrefs { it.copy(accent = hex) } },
-            onAutoRefresh = { enabled -> store.updatePrefs { it.copy(autoRefresh = enabled) } },
-            onAutoRefreshMinutes = { minutes ->
-                store.updatePrefs { it.copy(autoRefreshMinutes = minutes.toUInt()) }
-            },
-            onRememberPeriod = { enabled -> store.updatePrefs { it.copy(rememberPeriod = enabled) } },
+            onChange = { next -> store.updatePrefs { next } },
             onClearCache = store::clearCache,
+            logTail = store::logTail,
             onClose = { showSettings = false },
         )
     }
@@ -530,6 +527,7 @@ private fun TrendingContent(
                         itemsIndexed(visible, key = { _, repo -> repo.fullName }) { index, repo ->
                             RepoCard(
                                 repo = repo,
+                                prefs = state.prefs,
                                 languageColor = state.colors[repo.language],
                                 rank = index + 1,
                                 compact = compact,
@@ -660,6 +658,7 @@ private fun RefreshButton(busy: Boolean, onClick: () -> Unit) {
 @Composable
 private fun RepoCard(
     repo: TrendingRepo,
+    prefs: Preferences,
     languageColor: String?,
     rank: Int,
     compact: Boolean,
@@ -674,6 +673,7 @@ private fun RepoCard(
     val accent = parseHexColor(languageColor) ?: scheme.primary
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
+    val dense = prefs.density == "compact"
 
     Card(
         modifier = Modifier.fillMaxWidth()
@@ -686,7 +686,7 @@ private fun RepoCard(
         ),
         border = BorderStroke(1.dp, scheme.outlineVariant),
     ) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = if (dense) 9.dp else 12.dp)) {
             Text(
                 rank.toString(),
                 style = MaterialTheme.typography.labelMedium,
@@ -728,12 +728,12 @@ private fun RepoCard(
                         description,
                         style = MaterialTheme.typography.bodySmall,
                         color = scheme.onSurfaceVariant,
-                        maxLines = 2,
+                        maxLines = if (dense) 1 else 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
 
-                if (!facts?.topics.isNullOrEmpty()) {
+                if (!dense && !facts?.topics.isNullOrEmpty()) {
                     Spacer(Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         facts!!.topics.take(if (compact) 2 else 4).forEach { topic ->
@@ -742,8 +742,8 @@ private fun RepoCard(
                     }
                 }
 
-                if (!facts?.languages.isNullOrEmpty()) {
-                    Spacer(Modifier.height(8.dp))
+                if (prefs.showLanguageMix && !facts?.languages.isNullOrEmpty()) {
+                    Spacer(Modifier.height(if (dense) 6.dp else 8.dp))
                     LanguageBar(facts!!.languages, colors, height = 5)
                 }
 
@@ -798,7 +798,7 @@ private fun RepoCard(
 
                     Spacer(Modifier.weight(1f))
 
-                    if (repo.builders.isNotEmpty()) {
+                    if (prefs.showAvatars && repo.builders.isNotEmpty()) {
                         Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                             repo.builders.take(5).forEach { builder ->
                                 AsyncImage(
