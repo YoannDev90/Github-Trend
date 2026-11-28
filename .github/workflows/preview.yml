@@ -111,17 +111,12 @@ jobs:
           # Escape closes the editor, leaving the settings dialog open.
           xdotool key Escape || true
           sleep 2
-          import -window root screenshot/ui-settings-again.png || true
-          kill $pid 2>/dev/null || true
+          # Scroll to the journals, the cache lifetimes and the network timings.
+          xdotool mousemove 720 600 click --repeat 6 5 || true
           sleep 2
-
-          # Run 4: the log viewer, reached from the Journal section.
-          $app >/tmp/app.log 2>&1 &
-          pid=$!
-          sleep 20
-          xdotool mousemove 1255 94 click 1 || true
-          sleep 3
-          xdotool mousemove 900 650 click 1 || true
+          import -window root screenshot/ui-settings-more.png || true
+          # "View the log" sits on the log path row, which the scroll brought up.
+          xdotool mousemove 861 427 click 1 || true
           sleep 4
           import -window root screenshot/ui-log.png || true
           kill $pid 2>/dev/null || true
