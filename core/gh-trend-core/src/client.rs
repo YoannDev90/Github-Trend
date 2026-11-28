@@ -1,6 +1,8 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use crate::actions::{self, RepoActionState};
+use crate::auth::{self, AuthSession, DeviceCode};
 use crate::config::Config;
 use crate::db::{CacheStats, CacheTable, Db};
 use crate::error::CoreError;
@@ -8,6 +10,7 @@ use crate::http::Http;
 use crate::logging;
 use crate::model::{LanguageColor, TrendingRepo};
 use crate::trending::{self, TrendingResult};
+use crate::vault::Vault;
 
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct CoreInfo {
@@ -26,6 +29,7 @@ pub struct GhTrendCore {
     config: Config,
     db: Db,
     http: Http,
+    vault: Vault,
     info: CoreInfo,
 }
 
@@ -48,6 +52,7 @@ impl GhTrendCore {
         let database_path = config.database_path(&data_dir);
         let db = Db::open(&database_path)?;
         let http = Http::new(&config)?;
+        let vault = Vault::open(&data_dir)?;
 
         let info = CoreInfo {
             version: env!("CARGO_PKG_VERSION").to_string(),
@@ -62,6 +67,7 @@ impl GhTrendCore {
             config,
             db,
             http,
+            vault,
             info,
         }))
     }
@@ -110,6 +116,71 @@ impl GhTrendCore {
     /// Language names offered by the filter, catalogue order.
     pub fn languages(&self, force: bool) -> Vec<String> {
         trending::language_catalog(&self.db, &self.http, &self.config, force)
+    }
+
+    // ── GitHub account ───────────────────────────────────────────────────────
+
+    /// Starts a device-flow sign-in: show `user_code`, then call `auth_await`.
+    pub fn auth_begin(&self) -> Result<DeviceCode, CoreError> {
+        auth::begin(&self.http, &self.config)
+    }
+
+    /// Blocks until the user approves the code in their browser.
+    pub fn auth_await(
+        &self,
+        device_code: String,
+        interval_seconds: u64,
+        expires_in_seconds: u64,
+    ) -> Result<AuthSession, CoreError> {
+        auth::await_authorization(
+            &self.http,
+            &self.config,
+            &self.db,
+            &self.vault,
+            &device_code,
+            interval_seconds,
+            expires_in_seconds,
+        )
+    }
+
+    /// The stored account, read from the database without any network call.
+    pub fn auth_session(&self) -> Option<AuthSession> {
+        auth::session(&self.db).ok().flatten()
+    }
+
+    pub fn auth_sign_out(&self) -> Result<(), CoreError> {
+        auth::sign_out(&self.db)
+    }
+
+    // ── Repository actions ──────────────────────────────────────────────────
+
+    pub fn repo_action_state(
+        &self,
+        owner: String,
+        name: String,
+    ) -> Result<RepoActionState, CoreError> {
+        let token = auth::token(&self.db, &self.vault)?;
+        actions::state(&self.http, &self.config, &token, &owner, &name)
+    }
+
+    pub fn set_star(
+        &self,
+        owner: String,
+        name: String,
+        starred: bool,
+    ) -> Result<RepoActionState, CoreError> {
+        let token = auth::token(&self.db, &self.vault)?;
+        actions::set_star(&self.http, &self.config, &self.db, &token, &owner, &name, starred)
+    }
+
+    pub fn set_watch(
+        &self,
+        owner: String,
+        name: String,
+        watching: bool,
+    ) -> Result<RepoActionState, CoreError> {
+        let token = auth::token(&self.db, &self.vault)?;
+        actions::set_watch(&self.http, &self.config, &self.db, &token, &owner, &name, watching)
     }
 
     pub fn clear_cache(&self, table: CacheTable) -> Result<u64, CoreError> {

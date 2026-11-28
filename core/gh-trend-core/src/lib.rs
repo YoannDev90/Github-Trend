@@ -6,6 +6,7 @@
 
 uniffi::setup_scaffolding!();
 
+mod actions;
 mod auth;
 mod client;
 mod config;
@@ -19,10 +20,11 @@ mod trending;
 mod vault;
 
 pub use client::{CoreInfo, GhTrendCore};
-pub use auth::{AuthSession, DeviceCode};
 pub use db::{CacheStats, CacheTable};
 pub use error::CoreError;
+pub use auth::{AuthSession, DeviceCode};
 pub use model::{Builder, LanguageColor, TrendingRepo};
+pub use actions::RepoActionState;
 pub use trending::{DataSource, TrendingResult};
 
 /// Convenience re-exports for the Kotlin bindings generator.
