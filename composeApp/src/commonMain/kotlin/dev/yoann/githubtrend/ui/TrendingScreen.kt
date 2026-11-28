@@ -64,7 +64,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import dev.yoann.githubtrend.core.DataSource
-import dev.yoann.githubtrend.core.RepoDetails
+import dev.yoann.githubtrend.core.RepoFacts
 import dev.yoann.githubtrend.core.TrendingRepo
 import dev.yoann.githubtrend.resources.Res
 import dev.yoann.githubtrend.resources.all_languages
@@ -109,7 +109,7 @@ fun TrendingScreen(store: TrendingStore, account: AccountStore) {
         account.seedActions(state.repos)
     }
     LaunchedEffect(state.repos) {
-        store.loadDetails(state.repos)
+        store.loadFacts(state.repos)
     }
     DeviceCodeDialog(accountState, onCancel = account::cancelSignIn)
 
@@ -126,6 +126,26 @@ fun TrendingScreen(store: TrendingStore, account: AccountStore) {
             onRememberPeriod = { enabled -> store.updatePrefs { it.copy(rememberPeriod = enabled) } },
             onClearCache = store::clearCache,
             onClose = { showSettings = false },
+        )
+    }
+
+    val sheetRepo = state.sheet?.let { slug -> state.repos.firstOrNull { it.fullName == slug } }
+    if (sheetRepo != null) {
+        RepoSheet(
+            repo = sheetRepo,
+            facts = state.facts[sheetRepo.fullName],
+            colors = state.colors,
+            signedIn = accountState.signedIn,
+            starred = accountState.isStarred(sheetRepo.fullName),
+            watched = accountState.isWatched(sheetRepo.fullName),
+            pending = accountState.isPending(sheetRepo.fullName),
+            onToggleStar = { account.toggleStar(sheetRepo) },
+            onToggleWatch = { account.toggleWatch(sheetRepo) },
+            onHide = {
+                store.dismiss(sheetRepo)
+                store.closeSheet()
+            },
+            onClose = store::closeSheet,
         )
     }
 
@@ -156,6 +176,7 @@ fun TrendingScreen(store: TrendingStore, account: AccountStore) {
                     onDismiss = store::dismiss,
                     onRestoreHidden = store::restoreHidden,
                     onOpenSettings = { store.refreshStats(); showSettings = true },
+                    onOpenSheet = store::openSheet,
                     compact = false,
                 )
             }
@@ -173,6 +194,7 @@ fun TrendingScreen(store: TrendingStore, account: AccountStore) {
                     onDismiss = store::dismiss,
                     onRestoreHidden = store::restoreHidden,
                     onOpenSettings = { store.refreshStats(); showSettings = true },
+                    onOpenSheet = store::openSheet,
                     compact = true,
                 )
             }
@@ -378,6 +400,7 @@ private fun TrendingContent(
     onDismiss: (TrendingRepo) -> Unit,
     onRestoreHidden: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenSheet: (TrendingRepo) -> Unit,
     compact: Boolean,
 ) {
     val visible = state.visibleRepos
@@ -505,14 +528,16 @@ private fun TrendingContent(
                     ) {
                         itemsIndexed(visible, key = { _, repo -> repo.fullName }) { index, repo ->
                             RepoCard(
-                            repo = repo,
-                            languageColor = state.colors[repo.language],
-                            rank = index + 1,
-                            compact = compact,
-                            account = account,
-                            details = state.details[repo.fullName],
-                            onDismiss = { onDismiss(repo) },
-                        )
+                                repo = repo,
+                                languageColor = state.colors[repo.language],
+                                rank = index + 1,
+                                compact = compact,
+                                account = account,
+                                facts = state.facts[repo.fullName],
+                                colors = state.colors,
+                                onOpen = { onOpenSheet(repo) },
+                                onDismiss = { onDismiss(repo) },
+                            )
                         }
                 }
             }
@@ -638,7 +663,9 @@ private fun RepoCard(
     rank: Int,
     compact: Boolean,
     account: AccountStore,
-    details: RepoDetails?,
+    facts: RepoFacts?,
+    colors: Map<String, String>,
+    onOpen: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val uriHandler = LocalUriHandler.current
@@ -651,7 +678,7 @@ private fun RepoCard(
         modifier = Modifier.fillMaxWidth()
             .clip(CardShape)
             .hoverable(interaction)
-            .clickable { uriHandler.openUri(repo.repositoryUrl) },
+            .clickable(onClick = onOpen),
         shape = CardShape,
         colors = CardDefaults.cardColors(
             containerColor = if (hovered) scheme.surfaceVariant.copy(alpha = 0.5f) else scheme.surface,
@@ -705,13 +732,18 @@ private fun RepoCard(
                     )
                 }
 
-                if (!details?.topics.isNullOrEmpty()) {
+                if (!facts?.topics.isNullOrEmpty()) {
                     Spacer(Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        details!!.topics.take(if (compact) 2 else 4).forEach { topic ->
+                        facts!!.topics.take(if (compact) 2 else 4).forEach { topic ->
                             Pill(topic, scheme.onSurfaceVariant, scheme.surfaceVariant.copy(alpha = 0.6f))
                         }
                     }
+                }
+
+                if (!facts?.languages.isNullOrEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    LanguageBar(facts!!.languages, colors, height = 5)
                 }
 
                 Spacer(Modifier.height(8.dp))
@@ -723,18 +755,28 @@ private fun RepoCard(
                         Spacer(Modifier.width(16.dp))
                     }
 
-                    details?.license?.let { license ->
+                    facts?.license?.let { license ->
                         Pill(license, scheme.onSurfaceVariant, scheme.surfaceVariant.copy(alpha = 0.6f))
                         Spacer(Modifier.width(12.dp))
                     }
 
-                    details?.let { updatedLabel(it.lastPushSecondsAgo) }?.let { label ->
-                        Text(
-                            label,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = scheme.outline,
-                        )
-                        Spacer(Modifier.width(12.dp))
+                    facts?.let { label ->
+                        if (label.openIssues > 0uL) {
+                            Text(
+                                "${compactCount(label.openIssues.toLong())} issues",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = scheme.outline,
+                            )
+                            Spacer(Modifier.width(12.dp))
+                        }
+                        updatedLabel(label.pushedSecondsAgo)?.let { updated ->
+                            Text(
+                                updated,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = scheme.outline,
+                            )
+                            Spacer(Modifier.width(12.dp))
+                        }
                     }
 
                     StarGlyph(scheme.onSurfaceVariant, Modifier.size(12.dp))

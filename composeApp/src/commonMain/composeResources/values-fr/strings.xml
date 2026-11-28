@@ -63,4 +63,27 @@
     <string name="updated_weeks">maj il y a %1$d sem.</string>
     <string name="updated_months">maj il y a %1$d mois</string>
     <string name="updated_years">maj il y a %1$d ans</string>
+    <string name="details">Détails</string>
+    <string name="stars_label">Étoiles</string>
+    <string name="forks_label">Forks</string>
+    <string name="watchers_label">Observateurs</string>
+    <string name="issues_label">Issues ouvertes</string>
+    <string name="pulls_label">Pull requests ouvertes</string>
+    <string name="size_label">Taille</string>
+    <string name="created_label">Créé</string>
+    <string name="push_label">Dernier push</string>
+    <string name="release_label">Dernière release</string>
+    <string name="no_release">Aucune</string>
+    <string name="archived_label">Archivé</string>
+    <string name="code_mix">Code par langage</string>
+    <string name="topics_label">Topics</string>
+    <string name="age_now">à l'instant</string>
+    <string name="age_hours">il y a %1$d h</string>
+    <string name="age_days">il y a %1$d j</string>
+    <string name="age_weeks">il y a %1$d sem</string>
+    <string name="age_months">il y a %1$d mois</string>
+    <string name="age_years">il y a %1$d ans</string>
+    <string name="share_of_code">%1$s %%</string>
+    <string name="bytes_kb">%1$s Ko</string>
+    <string name="bytes_mb">%1$s Mo</string>
 </resources>

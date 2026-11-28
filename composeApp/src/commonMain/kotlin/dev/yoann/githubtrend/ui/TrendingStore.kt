@@ -9,7 +9,7 @@ import dev.yoann.githubtrend.core.DataSource
 import dev.yoann.githubtrend.core.CacheStats
 import dev.yoann.githubtrend.core.CacheTable
 import dev.yoann.githubtrend.core.Preferences
-import dev.yoann.githubtrend.core.RepoDetails
+import dev.yoann.githubtrend.core.RepoFacts
 import dev.yoann.githubtrend.core.TrendingRepo
 import dev.yoann.githubtrend.data.CoreGateway
 import kotlinx.coroutines.CoroutineScope
@@ -39,8 +39,10 @@ data class TrendingUiState(
     val dismissed: List<String> = emptyList(),
     val prefs: Preferences = Preferences("system", false, 15u, true, "daily", emptyList()),
     val stats: CacheStats? = null,
-    /** slug -> licence, topics, last-push age. */
-    val details: Map<String, RepoDetails> = emptyMap(),
+    /** slug -> counters, licence, topics, language mix, dates. */
+    val facts: Map<String, RepoFacts> = emptyMap(),
+    /** slug of the repository whose detail sheet is open. */
+    val sheet: String? = null,
 ) {
     /**
      * Feed languages first (most represented first), then the whole catalogue.
@@ -186,21 +188,28 @@ class TrendingStore(
 
     /** Hiding is local and instant: the row disappears, the feed keeps it. */
     /**
-     * Enriches the visible rows, twelve at a time and one after the other: the
-     * REST quota is 60 requests an hour for an anonymous caller.
+     * Facts for the rows on screen, in one call. The core skips whatever is
+     * still cached and packs twenty repositories into a single GraphQL request,
+     * so a full feed costs one point of quota.
      */
-    fun loadDetails(repos: List<TrendingRepo>) {
-        val missing = repos.filter { it.fullName !in state.details }.take(12)
+    fun loadFacts(repos: List<TrendingRepo>) {
+        val missing = repos.map { it.fullName }.filter { it !in state.facts }.take(40)
         if (missing.isEmpty()) return
 
         scope.launch {
-            missing.forEach { repo ->
-                runCatching { gateway.repoDetails(repo.owner, repo.repoName) }
-                    .onSuccess { details ->
-                        state = state.copy(details = state.details + (repo.fullName to details))
-                    }
+            runCatching { gateway.repoFacts(missing) }.onSuccess { fetched ->
+                if (fetched.isEmpty()) return@onSuccess
+                state = state.copy(facts = state.facts + fetched.associateBy { it.fullName })
             }
         }
+    }
+
+    fun openSheet(repo: TrendingRepo) {
+        state = state.copy(sheet = repo.fullName)
+    }
+
+    fun closeSheet() {
+        state = state.copy(sheet = null)
     }
 
     fun dismiss(repo: TrendingRepo) {
