@@ -7,15 +7,25 @@ Desktop and mobile client for GitHub Trending. Rust core, Compose Multiplatform 
 ## What it does today
 
 - Trending repositories for today / this week / this month / all time
-- Filter by language: the full catalogue in a searchable rail on desktop, the feed's languages as chips on mobile
+- Filter by language: several at once, the full catalogue in a searchable rail on
+  desktop, the feed's languages as chips on mobile
 - Search across name, description and language
+- Sign in with GitHub through the device flow: the token is encrypted at rest with
+  AES-256-GCM under a random device key
+- Star and watch a repository straight from its row, with the state flipped locally
+  first and rolled back if GitHub refuses
+- Hide a repository from the feed; the header says how many are hidden and brings
+  them back
+- Licence, topics and "updated 3 h ago" per row, from the REST API and cached an hour
+- Settings: system/dark/light theme, auto-refresh and its interval, remember the last
+  period, and the cache with its entry counts and a way to empty each table
 - Instant paint from the local SQLite cache, then refresh in the background
 - Honest source badge: live, cached, or offline copy when the network fails
 - Adaptive layout: side rail on wide windows, stacked filters on phones
 - English and French UI strings
 
-Not ported yet (the previous release had them): GitHub login / starring / watching,
-per-repository detail screen, image disk cache, settings screen.
+Not ported yet (the previous release had them): per-repository detail screen,
+image disk cache.
 
 ## Install
 
