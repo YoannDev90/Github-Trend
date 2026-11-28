@@ -681,7 +681,7 @@ private fun RepoCard(
             .clickable(onClick = onOpen),
         shape = CardShape,
         colors = CardDefaults.cardColors(
-            containerColor = if (hovered) scheme.surfaceVariant.copy(alpha = 0.5f) else scheme.surface,
+            containerColor = if (hovered) scheme.surfaceContainerHigh else scheme.surface,
         ),
         border = BorderStroke(1.dp, scheme.outlineVariant),
     ) {
@@ -736,7 +736,7 @@ private fun RepoCard(
                     Spacer(Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         facts!!.topics.take(if (compact) 2 else 4).forEach { topic ->
-                            Pill(topic, scheme.onSurfaceVariant, scheme.surfaceVariant.copy(alpha = 0.6f))
+                            Pill(topic, scheme.onSurfaceVariant, scheme.surfaceVariant)
                         }
                     }
                 }
@@ -756,7 +756,7 @@ private fun RepoCard(
                     }
 
                     facts?.license?.let { license ->
-                        Pill(license, scheme.onSurfaceVariant, scheme.surfaceVariant.copy(alpha = 0.6f))
+                        Pill(license, scheme.onSurfaceVariant, scheme.surfaceVariant)
                         Spacer(Modifier.width(12.dp))
                     }
 

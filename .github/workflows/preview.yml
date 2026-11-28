@@ -65,20 +65,34 @@ jobs:
       - name: Screenshot the desktop app
         run: |
           set -eu
-          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb imagemagick fonts-dejavu-core xdotool
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb imagemagick fonts-dejavu-core xdotool sqlite3
           Xvfb :99 -screen 0 1440x960x24 >/dev/null 2>&1 &
           sleep 2
           export DISPLAY=:99 XDG_DATA_HOME=/tmp/shot
           mkdir -p /tmp/shot screenshot
-          ./composeApp/build/compose/binaries/main/app/GithubTrend/bin/GithubTrend >/tmp/app.log 2>&1 &
-          app=$!
-          sleep 25
-          import -window root screenshot/ui.png || true
-          # The detail sheet is the densest screen: open it on the first row.
-          xdotool mousemove 760 250 click 1 || true
-          sleep 4
-          import -window root screenshot/ui-sheet.png || true
-          kill $app 2>/dev/null || true
+          app=./composeApp/build/compose/binaries/main/app/GithubTrend/bin/GithubTrend
+
+          shoot() {
+            $app >/tmp/app.log 2>&1 &
+            pid=$!
+            sleep 22
+            import -window root "screenshot/$1.png" || true
+            # The detail sheet is the densest screen: open it on the first row.
+            xdotool mousemove 760 250 click 1 || true
+            sleep 4
+            import -window root "screenshot/$2.png" || true
+            kill $pid 2>/dev/null || true
+            sleep 2
+          }
+
+          shoot ui ui-sheet
+
+          # Second pass in dark mode. The theme is a stored preference, so seed
+          # it between the two launches rather than clicking through settings.
+          sqlite3 /tmp/shot/Github_Trend/github-trend.db \
+            "INSERT INTO preferences (id, data_json) VALUES (1, '{\"theme\":\"dark\"}') ON CONFLICT(id) DO UPDATE SET data_json = excluded.data_json;"
+          shoot ui-dark ui-dark-sheet
+
           ls -l screenshot/ || tail -30 /tmp/app.log
 
       # Kept out of dist/ so the screenshot never ships as a release asset.

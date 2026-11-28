@@ -294,7 +294,7 @@ private fun FactTile(label: String, value: String, modifier: Modifier = Modifier
     Surface(
         modifier.padding(3.dp),
         shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
             Text(
@@ -325,7 +325,7 @@ private fun SheetAction(
     val background = when {
         primary -> scheme.primary
         active -> scheme.primary.copy(alpha = 0.14f)
-        else -> scheme.surfaceVariant.copy(alpha = 0.6f)
+        else -> scheme.surfaceVariant
     }
     val content = when {
         primary -> scheme.onPrimary
@@ -351,8 +351,8 @@ private fun SheetAction(
 private fun Punch(label: String, scheme: androidx.compose.material3.ColorScheme, warning: Boolean = false) {
     Surface(
         shape = RoundedCornerShape(6.dp),
-        color = if (warning) scheme.error.copy(alpha = 0.16f) else scheme.surfaceVariant.copy(alpha = 0.6f),
-        contentColor = if (warning) scheme.error else scheme.onSurfaceVariant,
+        color = if (warning) scheme.errorContainer else scheme.surfaceVariant,
+        contentColor = if (warning) scheme.onErrorContainer else scheme.onSurfaceVariant,
     ) {
         Text(
             label,
