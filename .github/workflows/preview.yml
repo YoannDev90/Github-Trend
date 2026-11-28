@@ -37,8 +37,10 @@ jobs:
 
       - name: Tests, desktop package and preview APK
         run: |
-          ./gradlew :composeApp:desktopTest :composeApp:packageDeb \
-                    :androidApp:assembleRelease \
+          # createDistributable is listed explicitly: packageDeb only writes the
+          # .deb, it does not leave the app image the tarball is made from.
+          ./gradlew :composeApp:desktopTest :composeApp:createDistributable \
+                    :composeApp:packageDeb :androidApp:assembleRelease \
                     -PrustProfile=release -PpreviewSigning=true --no-daemon
 
       - name: Collect artefacts
