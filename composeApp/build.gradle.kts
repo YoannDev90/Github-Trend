@@ -15,7 +15,7 @@ val rustProfile = providers.gradleProperty("rustProfile").getOrElse("debug")
 val rustOutputDir = if (rustProfile == "release") "release" else "debug"
 val rustLibraryName = System.mapLibraryName("gh_trend_core")
 
-val cargoBuild by tasks.registering(Exec::class) {
+val cargoBuild = tasks.register<Exec>("cargoBuild") {
     group = "rust"
     description = "Builds the Rust core as a cdylib ($rustProfile)"
     workingDir = rustRoot.asFile
@@ -36,7 +36,7 @@ val cargoBuild by tasks.registering(Exec::class) {
 
 val nativeDir = layout.buildDirectory.dir("native")
 
-val syncRustLib by tasks.registering(Sync::class) {
+val syncRustLib = tasks.register<Sync>("syncRustLib") {
     group = "rust"
     description = "Copies the Rust cdylib next to the app for JNA"
     dependsOn(cargoBuild)
@@ -46,7 +46,7 @@ val syncRustLib by tasks.registering(Sync::class) {
     into(nativeDir)
 }
 
-val appResources by tasks.registering(Sync::class) {
+val appResources = tasks.register<Sync>("appResources") {
     group = "rust"
     description = "Bundles the cdylib into jpackage app resources"
     dependsOn(syncRustLib)
@@ -81,16 +81,14 @@ kotlin {
             implementation("net.java.dev.jna:jna:${libs.versions.jna.get()}@aar")
         }
 
-        val desktopMain by getting
-        desktopMain.dependencies {
+        getByName("desktopMain").dependencies {
             implementation(compose.desktop.currentOs)
             implementation(libs.kotlinx.coroutines.swing)
             implementation(libs.ktor.client.okhttp)
             implementation(libs.jna)
         }
 
-        val desktopTest by getting
-        desktopTest.dependencies {
+        getByName("desktopTest").dependencies {
             implementation(kotlin("test"))
         }
     }
@@ -107,7 +105,7 @@ val androidAbis = mapOf(
 
 val jniLibsDir = layout.buildDirectory.dir("jniLibs")
 
-val syncAndroidRustLibs by tasks.registering(Copy::class) {
+val syncAndroidRustLibs = tasks.register<Copy>("syncAndroidRustLibs") {
     group = "rust"
     description = "Copies cross-compiled Android cdylibs into jniLibs"
     androidAbis.forEach { (rustTarget, abi) ->
@@ -170,6 +168,10 @@ compose.desktop {
             description = "GitHub trending repositories, native and fast"
             vendor = "YoannDev90"
             appResourcesRootDir.set(layout.buildDirectory.dir("appResources"))
+
+            linux { iconFile.set(rootProject.file("assets/icon.png")) }
+            macOS { iconFile.set(rootProject.file("assets/icon.png")) }
+            windows { iconFile.set(rootProject.file("assets/icon.ico")) }
         }
     }
 }

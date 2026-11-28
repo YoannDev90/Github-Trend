@@ -28,7 +28,6 @@ data class TrendingUiState(
     val isLoading: Boolean = false,
     val source: DataSource? = null,
     val error: String? = null,
-    val reloads: Int = 0,
 ) {
     val languages: List<String>
         get() = repos.mapNotNull { it.language }.distinct().sorted()

@@ -1,7 +1,6 @@
 package dev.yoann.githubtrend.data
 
 import dev.yoann.githubtrend.core.CacheStats
-import dev.yoann.githubtrend.core.CacheTable
 import dev.yoann.githubtrend.core.GhTrendCore
 import dev.yoann.githubtrend.core.LanguageColor
 import dev.yoann.githubtrend.core.TrendingRepo
@@ -36,10 +35,6 @@ class CoreGateway(dataDir: String = appDataDirectory()) : AutoCloseable {
         withContext(ioDispatcher) { core.languageColors(force) }
 
     suspend fun cacheStats(): CacheStats = withContext(ioDispatcher) { core.cacheStats() }
-
-    suspend fun clearCache(table: CacheTable): ULong = withContext(ioDispatcher) {
-        core.clearCache(table)
-    }
 
     override fun close() = core.close()
 }

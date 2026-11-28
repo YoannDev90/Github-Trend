@@ -9,7 +9,7 @@ const SCHEMA: &str = include_str!("../schema.sql");
 
 /// Thin, synchronous wrapper around the SQLite cache.
 ///
-/// The schema is the one shipped by the Avalonia app, so pointing this at an
+/// The schema matches the one earlier releases shipped, so pointing this at an
 /// existing `github-trend.db` keeps the user's cache and preferences.
 pub struct Db {
     conn: Mutex<Connection>,
