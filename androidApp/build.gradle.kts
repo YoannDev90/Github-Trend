@@ -1,0 +1,146 @@
+plugins {
+    alias(libs.plugins.androidApplication)
+}
+
+// ── Rust core, one cdylib per ABI ────────────────────────────────────────────
+// They land in jniLibs, which the APK packs under lib/<abi>/. JNA finds them
+// through `Native.register`, so no System.loadLibrary dance is needed.
+val rustRoot = rootProject.layout.projectDirectory.dir("core")
+val abiToRustTarget = mapOf(
+    "arm64-v8a" to "aarch64-linux-android",
+    "armeabi-v7a" to "armv7-linux-androideabi",
+    "x86_64" to "x86_64-linux-android",
+    "x86" to "i686-linux-android",
+)
+
+val requestedAbis = providers.gradleProperty("androidAbis")
+    .getOrElse("arm64-v8a,x86_64")
+    .split(',')
+    .map(String::trim)
+    .filter(String::isNotEmpty)
+
+val ndkDir = run {
+    val explicit = System.getenv("ANDROID_NDK_HOME") ?: System.getenv("ANDROID_NDK_ROOT")
+    if (!explicit.isNullOrBlank()) {
+        File(explicit)
+    } else {
+        (System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT"))
+            ?.let { File(it, "ndk") }
+            ?.listFiles()
+            ?.filter { it.isDirectory }
+            ?.maxByOrNull { it.name }
+    }
+}
+
+val ndkBinDir = ndkDir?.let { ndk ->
+    val os = System.getProperty("os.name").lowercase()
+    val arch = System.getProperty("os.arch").lowercase()
+    val hosts = when {
+        os.contains("mac") -> listOf("darwin-$arch", "darwin-x86_64")
+        os.contains("win") -> listOf("windows-x86_64")
+        else -> listOf("linux-x86_64")
+    }
+    hosts.map { File(ndk, "toolchains/llvm/prebuilt/$it/bin") }.firstOrNull { it.isDirectory }
+}
+
+val apiLevel = libs.versions.androidMinSdk.get()
+val clangByTarget = mapOf(
+    "aarch64-linux-android" to "aarch64-linux-android$apiLevel-clang",
+    "armv7-linux-androideabi" to "armv7a-linux-androideabi$apiLevel-clang",
+    "x86_64-linux-android" to "x86_64-linux-android$apiLevel-clang",
+    "i686-linux-android" to "i686-linux-android$apiLevel-clang",
+)
+
+val cargoTasks = requestedAbis.map { abi ->
+    val target = abiToRustTarget[abi]
+        ?: error("Unknown ABI '$abi'; expected one of ${abiToRustTarget.keys}")
+    val name = "cargoBuild" + abi.split('-', '_').joinToString("") { it.replaceFirstChar(Char::uppercase) }
+
+    tasks.register<Exec>(name) {
+        group = "rust"
+        description = "Cross-compiles the Rust core for $abi ($target)"
+        workingDir = rustRoot.asFile
+        commandLine("cargo", "build", "--lib", "--release", "--target", target)
+
+        // The NDK is only needed when this task runs, so a machine without it
+        // can still build and test the desktop app.
+        doFirst {
+            val bin = ndkBinDir ?: error(
+                "Android NDK not found. Install it with `sdkmanager \"ndk;29.0.14206865\"` " +
+                    "or point ANDROID_NDK_HOME at it."
+            )
+            val clang = File(bin, clangByTarget.getValue(target))
+            check(clang.exists()) { "NDK clang missing: $clang" }
+            val llvmAr = File(bin, "llvm-ar")
+            val underscored = target.replace('-', '_')
+
+            environment("ANDROID_NDK_HOME", ndkDir!!.absolutePath)
+            environment("ANDROID_NDK_ROOT", ndkDir.absolutePath)
+            environment("CARGO_TARGET_${target.uppercase().replace('-', '_')}_LINKER", clang.absolutePath)
+            // cc-rs builds the bundled SQLite, so give it the same toolchain.
+            listOf("CC" to clang, "AR" to llvmAr).forEach { (tool, exe) ->
+                environment("${tool}_$target", exe.absolutePath)
+                environment("${tool}_$underscored", exe.absolutePath)
+            }
+        }
+
+        inputs.dir(rustRoot.dir("gh-trend-core/src"))
+        inputs.file(rustRoot.file("gh-trend-core/Cargo.toml"))
+        inputs.file(rustRoot.file("Cargo.toml"))
+        inputs.file(rustRoot.file("Cargo.lock"))
+        outputs.file(rustRoot.file("target/$target/release/libgh_trend_core.so"))
+    }
+}
+
+val jniLibsDir = layout.buildDirectory.dir("jniLibs")
+
+val copyAndroidRustLibs = tasks.register<Copy>("copyAndroidRustLibs") {
+    group = "rust"
+    description = "Gathers the per-ABI cdylibs into jniLibs"
+    dependsOn(cargoTasks)
+    requestedAbis.forEach { abi ->
+        from(rustRoot.dir("target/${abiToRustTarget.getValue(abi)}/release")) {
+            include("libgh_trend_core.so")
+            into(abi)
+        }
+    }
+    into(jniLibsDir)
+}
+
+android {
+    namespace = "dev.yoann.githubtrend"
+    compileSdk = libs.versions.androidCompileSdk.get().toInt()
+
+    defaultConfig {
+        applicationId = "dev.yoann.githubtrend"
+        minSdk = libs.versions.androidMinSdk.get().toInt()
+        targetSdk = libs.versions.androidTargetSdk.get().toInt()
+        versionCode = 1
+        versionName = "0.1.0"
+
+        ndk.abiFilters.addAll(requestedAbis)
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    packaging {
+        resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+    }
+
+    sourceSets.getByName("main").jniLibs.srcDir(jniLibsDir.get().asFile)
+
+    tasks.named("preBuild") { dependsOn(copyAndroidRustLibs) }
+
+    buildTypes {
+        getByName("release") {
+            isMinifyEnabled = false
+        }
+    }
+}
+
+dependencies {
+    implementation(project(":composeApp"))
+}

@@ -11,7 +11,7 @@ help:
 	@echo "core-test      run the Rust unit tests"
 	@echo "bindings       regenerate the Kotlin UniFFI bindings from the built cdylib"
 	@echo "desktop-run    run the Compose desktop app (builds the core first)"
-	@echo "android-build  assemble the debug APK (requires ANDROID_HOME and the Rust Android targets)"
+	@echo "android-build  assemble the debug APK (needs ANDROID_HOME, the NDK and the Rust Android targets)"
 	@echo "clean          remove Rust and Gradle build outputs"
 
 core-test:
@@ -31,7 +31,7 @@ desktop-run:
 	$(GRADLE) :composeApp:run
 
 android-build:
-	$(GRADLE) :composeApp:assembleDebug
+	$(GRADLE) :androidApp:assembleDebug
 
 clean:
 	cd core && $(CARGO) clean

@@ -29,8 +29,11 @@ jobs:
           java-version: '21'
 
       - uses: android-actions/setup-android@v3
-      - name: Install SDK 37
-        run: sdkmanager "platforms;android-37.0" "build-tools;37.0.0"
+      - name: Install SDK 37 and the NDK
+        run: sdkmanager "platforms;android-37.0" "build-tools;37.0.0" "ndk;29.0.14206865"
+
+      - name: Add the Rust Android targets
+        run: rustup target add aarch64-linux-android x86_64-linux-android
 
       - uses: gradle/actions/setup-gradle@v4
 
@@ -38,5 +41,6 @@ jobs:
       - name: Core + desktop tests
         run: ./gradlew :composeApp:desktopTest --no-daemon
 
+      # Cross-compiles the core per ABI before the APK is packaged.
       - name: Android assemble
-        run: ./gradlew :composeApp:assembleDebug --no-daemon
+        run: ./gradlew :androidApp:assembleDebug --no-daemon

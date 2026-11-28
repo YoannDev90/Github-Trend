@@ -3,7 +3,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
-    alias(libs.plugins.androidApplication)
+    alias(libs.plugins.androidKmpLibrary)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
 }
@@ -56,7 +56,11 @@ val appResources = tasks.register<Sync>("appResources") {
 
 // ── Kotlin ───────────────────────────────────────────────────────────────────
 kotlin {
-    androidTarget {
+    androidLibrary {
+        namespace = "dev.yoann.githubtrend.shared"
+        compileSdk = libs.versions.androidCompileSdk.get().toInt()
+        minSdk = libs.versions.androidMinSdk.get().toInt()
+        androidResources.enable = true
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
     }
 
@@ -90,61 +94,6 @@ kotlin {
 
         getByName("desktopTest").dependencies {
             implementation(kotlin("test"))
-        }
-    }
-}
-
-// Android ships one cdylib per ABI. They are cross-compiled with cargo
-// (`--target aarch64-linux-android`, ...) and picked up here when present.
-val androidAbis = mapOf(
-    "aarch64-linux-android" to "arm64-v8a",
-    "armv7-linux-androideabi" to "armeabi-v7a",
-    "x86_64-linux-android" to "x86_64",
-    "i686-linux-android" to "x86",
-)
-
-val jniLibsDir = layout.buildDirectory.dir("jniLibs")
-
-val syncAndroidRustLibs = tasks.register<Copy>("syncAndroidRustLibs") {
-    group = "rust"
-    description = "Copies cross-compiled Android cdylibs into jniLibs"
-    androidAbis.forEach { (rustTarget, abi) ->
-        from(rustRoot.dir("target/$rustTarget/release")) {
-            include(rustLibraryName)
-            into(abi)
-        }
-    }
-    into(jniLibsDir)
-}
-
-android {
-    namespace = "dev.yoann.githubtrend"
-    compileSdk = 37
-
-    defaultConfig {
-        applicationId = "dev.yoann.githubtrend"
-        minSdk = 24
-        targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
-    }
-
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    packaging {
-        resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
-    }
-
-    sourceSets.getByName("main").jniLibs.srcDir(jniLibsDir.get().asFile)
-
-    tasks.named("preBuild") { dependsOn(syncAndroidRustLibs) }
-
-    buildTypes {
-        getByName("release") {
-            isMinifyEnabled = false
         }
     }
 }
