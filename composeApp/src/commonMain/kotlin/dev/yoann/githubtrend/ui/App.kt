@@ -49,11 +49,15 @@ fun App() {
             val gateway = boot.getOrThrow()
             val scope = rememberCoroutineScope()
             val store = remember(gateway) { TrendingStore(gateway, scope) }
+            val account = remember(gateway) { AccountStore(gateway, scope) }
 
-            LaunchedEffect(store) { store.start() }
+            LaunchedEffect(store, account) {
+                store.start()
+                account.start()
+            }
             DisposableEffect(gateway) { onDispose { gateway.close() } }
 
-            TrendingScreen(store)
+            TrendingScreen(store, account)
         } else {
             BootFailure(boot.exceptionOrNull())
         }

@@ -41,6 +41,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -86,8 +87,11 @@ import org.jetbrains.compose.resources.stringResource
 private val CardShape = RoundedCornerShape(14.dp)
 
 @Composable
-fun TrendingScreen(store: TrendingStore) {
+fun TrendingScreen(store: TrendingStore, account: AccountStore) {
     val state = store.state
+    val accountState = account.state
+
+    DeviceCodeDialog(accountState, onCancel = account::cancelSignIn)
 
     BoxWithConstraints(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
@@ -110,6 +114,7 @@ fun TrendingScreen(store: TrendingStore) {
                     onQueryChange = store::setQuery,
                     onRangeChange = store::selectRange,
                     onLanguageChange = store::selectLanguage,
+                    account = account,
                     compact = false,
                 )
             }
@@ -122,6 +127,7 @@ fun TrendingScreen(store: TrendingStore) {
                     onQueryChange = store::setQuery,
                     onRangeChange = store::selectRange,
                     onLanguageChange = store::selectLanguage,
+                    account = account,
                     compact = true,
                 )
             }
@@ -321,9 +327,11 @@ private fun TrendingContent(
     onQueryChange: (String) -> Unit,
     onRangeChange: (TimeRange) -> Unit,
     onLanguageChange: (String?) -> Unit,
+    account: AccountStore,
     compact: Boolean,
 ) {
     val visible = state.visibleRepos
+    val accountState = account.state
 
     Box(modifier, contentAlignment = Alignment.TopCenter) {
         Column(
@@ -346,7 +354,23 @@ private fun TrendingContent(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                accountState.error?.let { message ->
+                    Text(
+                        message,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 260.dp).padding(end = 10.dp),
+                    )
+                }
                 SourceBadge(state.source)
+                Spacer(Modifier.width(10.dp))
+                AccountChip(
+                    state = accountState,
+                    onSignIn = account::signIn,
+                    onSignOut = account::signOut,
+                )
                 Spacer(Modifier.width(8.dp))
                 RefreshButton(busy = state.isLoading, onClick = onRefresh)
             }
@@ -411,7 +435,7 @@ private fun TrendingContent(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         itemsIndexed(visible, key = { _, repo -> repo.fullName }) { index, repo ->
-                            RepoCard(repo, state.colors[repo.language], index + 1, compact)
+                            RepoCard(repo, state.colors[repo.language], index + 1, compact, account)
                         }
                 }
             }
@@ -481,7 +505,13 @@ private fun RefreshButton(busy: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun RepoCard(repo: TrendingRepo, languageColor: String?, rank: Int, compact: Boolean) {
+private fun RepoCard(
+    repo: TrendingRepo,
+    languageColor: String?,
+    rank: Int,
+    compact: Boolean,
+    account: AccountStore,
+) {
     val uriHandler = LocalUriHandler.current
     val scheme = MaterialTheme.colorScheme
     val accent = parseHexColor(languageColor) ?: scheme.primary
