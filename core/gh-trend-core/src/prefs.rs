@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use crate::db::Db;
 use crate::error::CoreError;
 
-pub const THEMES: [&str; 3] = ["system", "dark", "light"];
+pub const THEMES: [&str; 4] = ["system", "light", "dark", "black"];
 pub const PERIODS: [&str; 4] = ["daily", "weekly", "monthly", "all"];
 
 /// User preferences, stored as one JSON row.
@@ -13,8 +13,10 @@ pub const PERIODS: [&str; 4] = ["daily", "weekly", "monthly", "all"];
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Preferences {
-    /// `system`, `dark` or `light`.
+    /// `system`, `light`, `dark` or `black` (true-black OLED).
     pub theme: String,
+    /// `#RRGGBB`, or `None` for the theme's own accent.
+    pub accent: Option<String>,
     pub auto_refresh: bool,
     pub auto_refresh_minutes: u32,
     /// Reopen the app on the period that was last looked at.
@@ -29,6 +31,7 @@ impl Default for Preferences {
     fn default() -> Self {
         Self {
             theme: "system".to_string(),
+            accent: None,
             auto_refresh: false,
             auto_refresh_minutes: 15,
             remember_period: true,
@@ -38,11 +41,22 @@ impl Default for Preferences {
     }
 }
 
+/// Accepts `4c9aff`, `#4c9aff` or `#4C9AFF` and answers `#4C9AFF`; anything
+/// else becomes `None` so the UI never receives a colour it cannot parse.
+pub fn normalise_accent(accent: Option<String>) -> Option<String> {
+    let raw = accent?.trim().trim_start_matches('#').to_string();
+    if raw.len() != 6 || !raw.chars().all(|c| c.is_ascii_hexdigit()) {
+        return None;
+    }
+    Some(format!("#{}", raw.to_ascii_uppercase()))
+}
+
 impl Preferences {
     fn sanitised(mut self) -> Self {
         if !THEMES.contains(&self.theme.as_str()) {
             self.theme = "system".to_string();
         }
+        self.accent = normalise_accent(self.accent.take());
         if !PERIODS.contains(&self.last_period.as_str()) {
             self.last_period = "daily".to_string();
         }
@@ -102,6 +116,7 @@ mod tests {
             &db,
             &Preferences {
                 theme: "dark".into(),
+                accent: Some("#7C5CFF".into()),
                 auto_refresh: true,
                 auto_refresh_minutes: 30,
                 remember_period: false,
@@ -113,6 +128,7 @@ mod tests {
 
         assert_eq!(load(&db).unwrap(), saved);
         assert_eq!(saved.last_languages, ["Rust", "Go"]);
+        assert_eq!(saved.accent.as_deref(), Some("#7C5CFF"));
     }
 
     #[test]
@@ -141,5 +157,22 @@ mod tests {
         let (_dir, db) = database();
         db.put_preferences("{not json").unwrap();
         assert_eq!(load(&db).unwrap(), Preferences::default());
+    }
+
+    #[test]
+    fn the_black_theme_survives_a_round_trip() {
+        let (_dir, db) = database();
+        let saved = save(&db, &Preferences { theme: "black".into(), ..Preferences::default() }).unwrap();
+        assert_eq!(saved.theme, "black", "an OLED request is not repaired away");
+    }
+
+    #[test]
+    fn accents_are_normalised_and_garbage_is_dropped() {
+        assert_eq!(normalise_accent(Some("4c9aff".into())).as_deref(), Some("#4C9AFF"));
+        assert_eq!(normalise_accent(Some(" #4c9aff ".into())).as_deref(), Some("#4C9AFF"));
+        assert_eq!(normalise_accent(Some("#12345".into())), None);
+        assert_eq!(normalise_accent(Some("#GGGGGG".into())), None);
+        assert_eq!(normalise_accent(Some("red".into())), None);
+        assert_eq!(normalise_accent(None), None);
     }
 }

@@ -2425,9 +2425,14 @@ public object FfiConverterTypeLanguageShare: FfiConverterRustBuffer<LanguageShar
  */
 data class Preferences (
     /**
-     * `system`, `dark` or `light`.
+     * `system`, `light`, `dark` or `black` (true-black OLED).
      */
     val `theme`: kotlin.String
+    , 
+    /**
+     * `#RRGGBB`, or `None` for the theme's own accent.
+     */
+    val `accent`: kotlin.String?
     , 
     val `autoRefresh`: kotlin.Boolean
     , 
@@ -2464,6 +2469,7 @@ public object FfiConverterTypePreferences: FfiConverterRustBuffer<Preferences> {
     override fun read(buf: ByteBuffer): Preferences {
         return Preferences(
             FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterUInt.read(buf),
             FfiConverterBoolean.read(buf),
@@ -2474,6 +2480,7 @@ public object FfiConverterTypePreferences: FfiConverterRustBuffer<Preferences> {
 
     override fun allocationSize(value: Preferences) = (
             FfiConverterString.allocationSize(value.`theme`) +
+            FfiConverterOptionalString.allocationSize(value.`accent`) +
             FfiConverterBoolean.allocationSize(value.`autoRefresh`) +
             FfiConverterUInt.allocationSize(value.`autoRefreshMinutes`) +
             FfiConverterBoolean.allocationSize(value.`rememberPeriod`) +
@@ -2483,6 +2490,7 @@ public object FfiConverterTypePreferences: FfiConverterRustBuffer<Preferences> {
 
     override fun write(value: Preferences, buf: ByteBuffer) {
             FfiConverterString.write(value.`theme`, buf)
+            FfiConverterOptionalString.write(value.`accent`, buf)
             FfiConverterBoolean.write(value.`autoRefresh`, buf)
             FfiConverterUInt.write(value.`autoRefreshMinutes`, buf)
             FfiConverterBoolean.write(value.`rememberPeriod`, buf)
