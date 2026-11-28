@@ -65,7 +65,7 @@ jobs:
       - name: Screenshot the desktop app
         run: |
           set -eu
-          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb imagemagick fonts-dejavu-core
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb imagemagick fonts-dejavu-core xdotool
           Xvfb :99 -screen 0 1440x960x24 >/dev/null 2>&1 &
           sleep 2
           export DISPLAY=:99 XDG_DATA_HOME=/tmp/shot
@@ -74,14 +74,18 @@ jobs:
           app=$!
           sleep 25
           import -window root screenshot/ui.png || true
+          # The detail sheet is the densest screen: open it on the first row.
+          xdotool mousemove 760 250 click 1 || true
+          sleep 4
+          import -window root screenshot/ui-sheet.png || true
           kill $app 2>/dev/null || true
-          ls -l screenshot/ui.png || tail -30 /tmp/app.log
+          ls -l screenshot/ || tail -30 /tmp/app.log
 
       # Kept out of dist/ so the screenshot never ships as a release asset.
       - uses: actions/upload-artifact@v4
         with:
           name: ui-screenshot
-          path: screenshot/ui.png
+          path: screenshot/*.png
           if-no-files-found: warn
 
       - uses: actions/upload-artifact@v4

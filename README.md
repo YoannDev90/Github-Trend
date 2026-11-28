@@ -16,7 +16,12 @@ Desktop and mobile client for GitHub Trending. Rust core, Compose Multiplatform 
   first and rolled back if GitHub refuses
 - Hide a repository from the feed; the header says how many are hidden and brings
   them back
-- Licence, topics and "updated 3 h ago" per row, from the REST API and cached an hour
+- Indicators per repository — stars, forks, watchers, open issues and pull requests,
+  licence, topics, size, creation date, last push and latest release — plus the code
+  mix by language as a stacked bar, all from one batched GraphQL request per twenty
+  repositories and cached an hour (two REST requests per repository when signed out)
+- Detail sheet per repository: language breakdown with percentages and sizes, every
+  counter as a tile, topics, and the star/watch/hide actions
 - Settings: system/dark/light theme, auto-refresh and its interval, remember the last
   period, and the cache with its entry counts and a way to empty each table
 - Instant paint from the local SQLite cache, then refresh in the background
@@ -24,8 +29,7 @@ Desktop and mobile client for GitHub Trending. Rust core, Compose Multiplatform 
 - Adaptive layout: side rail on wide windows, stacked filters on phones
 - English and French UI strings
 
-Not ported yet (the previous release had them): per-repository detail screen,
-image disk cache.
+Not ported yet (the previous release had it): image disk cache. iOS is not wired either.
 
 ## Install
 
