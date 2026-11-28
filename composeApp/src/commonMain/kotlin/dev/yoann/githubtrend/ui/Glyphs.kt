@@ -150,3 +150,25 @@ fun GlyphUser(tint: Color, modifier: Modifier = Modifier.size(16.dp)) {
         )
     }
 }
+
+@Composable
+fun GlyphClose(tint: Color, modifier: Modifier = Modifier.size(16.dp)) {
+    Canvas(modifier) {
+        val stroke = size.minDimension * 0.1f
+        val inset = size.minDimension * 0.24f
+        drawLine(
+            tint,
+            start = Offset(inset, inset),
+            end = Offset(size.width - inset, size.height - inset),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            tint,
+            start = Offset(size.width - inset, inset),
+            end = Offset(inset, size.height - inset),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round,
+        )
+    }
+}

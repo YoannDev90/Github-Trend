@@ -30,6 +30,8 @@ data class TrendingUiState(
     val isLoading: Boolean = false,
     val source: DataSource? = null,
     val error: String? = null,
+    /** Repositories the user hid, oldest first. */
+    val dismissed: List<String> = emptyList(),
 ) {
     /**
      * Feed languages first (most represented first), then the whole catalogue.
@@ -43,16 +45,20 @@ data class TrendingUiState(
     val quickLanguages: List<String>
         get() = (listOfNotNull(language) + feedLanguages).distinct()
 
+    val hiddenCount: Int get() = dismissed.size
+
     val visibleRepos: List<TrendingRepo>
         get() {
+            val hidden = dismissed.toSet()
             val needle = query.trim().lowercase()
+
             return repos.filter { repo ->
                 val languageMatches = language == null || repo.language == language
                 val queryMatches = needle.isEmpty() ||
                     repo.fullName.lowercase().contains(needle) ||
                     repo.description?.lowercase()?.contains(needle) == true ||
                     repo.language?.lowercase()?.contains(needle) == true
-                languageMatches && queryMatches
+                repo.fullName !in hidden && languageMatches && queryMatches
             }
         }
 }
@@ -87,6 +93,7 @@ class TrendingStore(
         started = true
         loadColors()
         loadCatalogue()
+        loadDismissed()
         paintFromCache()
         refresh(force = false)
     }
@@ -144,6 +151,38 @@ class TrendingStore(
 
     fun setQuery(query: String) {
         state = state.copy(query = query)
+    }
+
+    /** Hiding is local and instant: the row disappears, the feed keeps it. */
+    fun dismiss(repo: TrendingRepo) {
+        val slug = repo.fullName
+        if (slug in state.dismissed) return
+
+        state = state.copy(
+            repos = state.repos.filterNot { it.fullName == slug },
+            dismissed = state.dismissed + slug,
+        )
+        scope.launch {
+            runCatching { gateway.dismissRepo(slug) }
+        }
+    }
+
+    fun restoreHidden() {
+        if (state.dismissed.isEmpty()) return
+        state = state.copy(dismissed = emptyList())
+        scope.launch {
+            runCatching { gateway.restoreAllRepos() }
+            paintFromCache()
+            refresh(force = false)
+        }
+    }
+
+    private fun loadDismissed() {
+        scope.launch {
+            runCatching { gateway.dismissedRepos() }.onSuccess { slugs ->
+                if (slugs.isNotEmpty()) state = state.copy(dismissed = slugs)
+            }
+        }
     }
 
     private fun paintFromCache() {

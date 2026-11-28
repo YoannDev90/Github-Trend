@@ -66,5 +66,15 @@ class CoreGateway(dataDir: String = appDataDirectory()) : AutoCloseable {
     suspend fun setWatch(owner: String, name: String, watching: Boolean): RepoActionState =
         withContext(ioDispatcher) { core.setWatch(owner, name, watching) }
 
+    // ── Hidden repositories ────────────────────────────────────────────────
+
+    suspend fun dismissedRepos(): List<String> = withContext(ioDispatcher) { core.dismissedRepos() }
+
+    suspend fun dismissRepo(fullName: String) = withContext(ioDispatcher) { core.dismissRepo(fullName) }
+
+    suspend fun restoreRepo(fullName: String) = withContext(ioDispatcher) { core.restoreRepo(fullName) }
+
+    suspend fun restoreAllRepos(): Long = withContext(ioDispatcher) { core.restoreAllRepos().toLong() }
+
     override fun close() = core.close()
 }

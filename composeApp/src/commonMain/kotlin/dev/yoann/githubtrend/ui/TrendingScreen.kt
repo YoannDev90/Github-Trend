@@ -76,7 +76,9 @@ import dev.yoann.githubtrend.resources.range_month
 import dev.yoann.githubtrend.resources.range_today
 import dev.yoann.githubtrend.resources.range_week
 import dev.yoann.githubtrend.resources.refresh
+import dev.yoann.githubtrend.resources.hidden_count
 import dev.yoann.githubtrend.resources.repo_count
+import dev.yoann.githubtrend.resources.restore
 import dev.yoann.githubtrend.resources.retry
 import dev.yoann.githubtrend.resources.search_placeholder
 import dev.yoann.githubtrend.resources.source_cache
@@ -118,6 +120,8 @@ fun TrendingScreen(store: TrendingStore, account: AccountStore) {
                     onRangeChange = store::selectRange,
                     onLanguageChange = store::selectLanguage,
                     account = account,
+                    onDismiss = store::dismiss,
+                    onRestoreHidden = store::restoreHidden,
                     compact = false,
                 )
             }
@@ -131,6 +135,8 @@ fun TrendingScreen(store: TrendingStore, account: AccountStore) {
                     onRangeChange = store::selectRange,
                     onLanguageChange = store::selectLanguage,
                     account = account,
+                    onDismiss = store::dismiss,
+                    onRestoreHidden = store::restoreHidden,
                     compact = true,
                 )
             }
@@ -331,6 +337,8 @@ private fun TrendingContent(
     onRangeChange: (TimeRange) -> Unit,
     onLanguageChange: (String?) -> Unit,
     account: AccountStore,
+    onDismiss: (TrendingRepo) -> Unit,
+    onRestoreHidden: () -> Unit,
     compact: Boolean,
 ) {
     val visible = state.visibleRepos
@@ -351,11 +359,26 @@ private fun TrendingContent(
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                     )
-                    Text(
-                        stringResource(Res.string.repo_count, visible.size),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            stringResource(Res.string.repo_count, visible.size),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (state.hiddenCount > 0) {
+                            Text("  ·  ", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
+                            TextButton(
+                                onClick = onRestoreHidden,
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                            ) {
+                                Text(
+                                    "${stringResource(Res.string.hidden_count, state.hiddenCount)} · " +
+                                        stringResource(Res.string.restore),
+                                    style = MaterialTheme.typography.labelSmall,
+                                )
+                            }
+                        }
+                    }
                 }
                 accountState.error?.let { message ->
                     Text(
@@ -438,7 +461,14 @@ private fun TrendingContent(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         itemsIndexed(visible, key = { _, repo -> repo.fullName }) { index, repo ->
-                            RepoCard(repo, state.colors[repo.language], index + 1, compact, account)
+                            RepoCard(
+                            repo = repo,
+                            languageColor = state.colors[repo.language],
+                            rank = index + 1,
+                            compact = compact,
+                            account = account,
+                            onDismiss = { onDismiss(repo) },
+                        )
                         }
                 }
             }
@@ -537,6 +567,7 @@ private fun RepoCard(
     rank: Int,
     compact: Boolean,
     account: AccountStore,
+    onDismiss: () -> Unit,
 ) {
     val uriHandler = LocalUriHandler.current
     val scheme = MaterialTheme.colorScheme
@@ -669,6 +700,13 @@ private fun RepoCard(
                         ) { tint, modifier -> EyeGlyph(tint, modifier) }
                         Spacer(Modifier.width(8.dp))
                     }
+
+                    ActionToggle(
+                        active = false,
+                        enabled = true,
+                        onClick = { onDismiss() },
+                    ) { tint, modifier -> GlyphClose(tint, modifier) }
+                    Spacer(Modifier.width(6.dp))
 
                     TextButton(
                         onClick = { uriHandler.openUri(repo.repositoryUrl) },

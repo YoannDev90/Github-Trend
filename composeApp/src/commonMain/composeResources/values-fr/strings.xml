@@ -37,4 +37,5 @@
     <string name="signed_in_as">Connecté en tant que %1$s</string>
     <string name="dismiss">Masquer</string>
     <string name="restore">Réafficher</string>
+    <string name="hidden_count">%1$d masqué(s)</string>
 </resources>
