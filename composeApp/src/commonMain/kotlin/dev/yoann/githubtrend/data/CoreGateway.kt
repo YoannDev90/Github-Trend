@@ -1,6 +1,9 @@
 package dev.yoann.githubtrend.data
 
+import dev.yoann.githubtrend.core.AuthSession
 import dev.yoann.githubtrend.core.CacheStats
+import dev.yoann.githubtrend.core.DeviceCode
+import dev.yoann.githubtrend.core.RepoActionState
 import dev.yoann.githubtrend.core.GhTrendCore
 import dev.yoann.githubtrend.core.LanguageColor
 import dev.yoann.githubtrend.core.TrendingRepo
@@ -39,6 +42,29 @@ class CoreGateway(dataDir: String = appDataDirectory()) : AutoCloseable {
         withContext(ioDispatcher) { core.languages(force) }
 
     suspend fun cacheStats(): CacheStats = withContext(ioDispatcher) { core.cacheStats() }
+
+    // ── GitHub account ─────────────────────────────────────────────────────
+
+    suspend fun authSession(): AuthSession? = withContext(ioDispatcher) { core.authSession() }
+
+    suspend fun authBegin(): DeviceCode = withContext(ioDispatcher) { core.authBegin() }
+
+    /** Blocks until the user approves the code, so it must run off the UI thread. */
+    suspend fun authAwait(deviceCode: String, intervalSeconds: Long, expiresInSeconds: Long): AuthSession =
+        withContext(ioDispatcher) {
+            core.authAwait(deviceCode, intervalSeconds.toULong(), expiresInSeconds.toULong())
+        }
+
+    suspend fun authSignOut() = withContext(ioDispatcher) { core.authSignOut() }
+
+    suspend fun repoActionState(owner: String, name: String): RepoActionState =
+        withContext(ioDispatcher) { core.repoActionState(owner, name) }
+
+    suspend fun setStar(owner: String, name: String, starred: Boolean): RepoActionState =
+        withContext(ioDispatcher) { core.setStar(owner, name, starred) }
+
+    suspend fun setWatch(owner: String, name: String, watching: Boolean): RepoActionState =
+        withContext(ioDispatcher) { core.setWatch(owner, name, watching) }
 
     override fun close() = core.close()
 }

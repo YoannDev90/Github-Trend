@@ -733,6 +733,14 @@ internal object IntegrityCheckingUniffiLib {
     }
 
     internal fun ensureInitialized() = Unit
+    external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_auth_await(
+    ): Int
+    external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_auth_begin(
+    ): Int
+    external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_auth_session(
+    ): Int
+    external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_auth_sign_out(
+    ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_cache_stats(
     ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_cached_trending(
@@ -746,6 +754,12 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_language_colors(
     ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_languages(
+    ): Int
+    external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_repo_action_state(
+    ): Int
+    external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_set_star(
+    ): Int
+    external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_set_watch(
     ): Int
     external fun uniffi_gh_trend_core_checksum_constructor_ghtrendcore_new(
     ): Int
@@ -776,6 +790,14 @@ internal object UniffiLib {
     ): Unit
     external fun uniffi_gh_trend_core_fn_constructor_ghtrendcore_new(`dataDir`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Long
+    external fun uniffi_gh_trend_core_fn_method_ghtrendcore_auth_await(`ptr`: Long,`deviceCode`: RustBuffer.ByValue,`intervalSeconds`: Long,`expiresInSeconds`: Long,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_gh_trend_core_fn_method_ghtrendcore_auth_begin(`ptr`: Long,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_gh_trend_core_fn_method_ghtrendcore_auth_session(`ptr`: Long,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_gh_trend_core_fn_method_ghtrendcore_auth_sign_out(`ptr`: Long,uniffi_out_err: Pointer, 
+    ): Unit
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_cache_stats(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_cached_trending(`ptr`: Long,`since`: RustBuffer.ByValue,`language`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
@@ -789,6 +811,12 @@ internal object UniffiLib {
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_language_colors(`ptr`: Long,`force`: Byte,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_languages(`ptr`: Long,`force`: Byte,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_gh_trend_core_fn_method_ghtrendcore_repo_action_state(`ptr`: Long,`owner`: RustBuffer.ByValue,`name`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_gh_trend_core_fn_method_ghtrendcore_set_star(`ptr`: Long,`owner`: RustBuffer.ByValue,`name`: RustBuffer.ByValue,`starred`: Byte,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_gh_trend_core_fn_method_ghtrendcore_set_watch(`ptr`: Long,`owner`: RustBuffer.ByValue,`name`: RustBuffer.ByValue,`watching`: Byte,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun ffi_gh_trend_core_rustbuffer_alloc(`size`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -909,6 +937,18 @@ private fun uniffiCheckContractApiVersion(lib: IntegrityCheckingUniffiLib) {
 }
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
+    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_auth_await() and 0xFFFF) != 11553) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_auth_begin() and 0xFFFF) != 48895) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_auth_session() and 0xFFFF) != 44490) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_auth_sign_out() and 0xFFFF) != 4861) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_cache_stats() and 0xFFFF) != 27990) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -928,6 +968,15 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_languages() and 0xFFFF) != 23291) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_repo_action_state() and 0xFFFF) != 39294) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_set_star() and 0xFFFF) != 57803) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_set_watch() and 0xFFFF) != 33638) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_gh_trend_core_checksum_constructor_ghtrendcore_new() and 0xFFFF) != 48357) {
@@ -1322,6 +1371,23 @@ public object FfiConverterString: FfiConverter<String, RustBuffer.ByValue> {
  */
 public interface GhTrendCoreInterface {
     
+    /**
+     * Blocks until the user approves the code in their browser.
+     */
+    fun `authAwait`(`deviceCode`: kotlin.String, `intervalSeconds`: kotlin.ULong, `expiresInSeconds`: kotlin.ULong): AuthSession
+    
+    /**
+     * Starts a device-flow sign-in: show `user_code`, then call `auth_await`.
+     */
+    fun `authBegin`(): DeviceCode
+    
+    /**
+     * The stored account, read from the database without any network call.
+     */
+    fun `authSession`(): AuthSession?
+    
+    fun `authSignOut`()
+    
     fun `cacheStats`(): CacheStats
     
     /**
@@ -1346,6 +1412,12 @@ public interface GhTrendCoreInterface {
      * Language names offered by the filter, catalogue order.
      */
     fun `languages`(`force`: kotlin.Boolean): List<kotlin.String>
+    
+    fun `repoActionState`(`owner`: kotlin.String, `name`: kotlin.String): RepoActionState
+    
+    fun `setStar`(`owner`: kotlin.String, `name`: kotlin.String, `starred`: kotlin.Boolean): RepoActionState
+    
+    fun `setWatch`(`owner`: kotlin.String, `name`: kotlin.String, `watching`: kotlin.Boolean): RepoActionState
     
     companion object
 }
@@ -1470,6 +1542,72 @@ open class GhTrendCore: Disposable, AutoCloseable, GhTrendCoreInterface
     }
 
     
+    /**
+     * Blocks until the user approves the code in their browser.
+     */
+    @Throws(CoreException::class)override fun `authAwait`(`deviceCode`: kotlin.String, `intervalSeconds`: kotlin.ULong, `expiresInSeconds`: kotlin.ULong): AuthSession {
+            return FfiConverterTypeAuthSession.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.uniffi_gh_trend_core_fn_method_ghtrendcore_auth_await(
+        it,
+        
+        FfiConverterString.lower(`deviceCode`),
+        FfiConverterULong.lower(`intervalSeconds`),
+        FfiConverterULong.lower(`expiresInSeconds`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Starts a device-flow sign-in: show `user_code`, then call `auth_await`.
+     */
+    @Throws(CoreException::class)override fun `authBegin`(): DeviceCode {
+            return FfiConverterTypeDeviceCode.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.uniffi_gh_trend_core_fn_method_ghtrendcore_auth_begin(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The stored account, read from the database without any network call.
+     */override fun `authSession`(): AuthSession? {
+            return FfiConverterOptionalTypeAuthSession.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_gh_trend_core_fn_method_ghtrendcore_auth_session(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(CoreException::class)override fun `authSignOut`()
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.uniffi_gh_trend_core_fn_method_ghtrendcore_auth_sign_out(
+        it,
+        _status)
+}
+    }
+    
+    
+
+    
     @Throws(CoreException::class)override fun `cacheStats`(): CacheStats {
             return FfiConverterTypeCacheStats.lift(
     callWithHandle {
@@ -1585,6 +1723,56 @@ open class GhTrendCore: Disposable, AutoCloseable, GhTrendCoreInterface
     
 
     
+    @Throws(CoreException::class)override fun `repoActionState`(`owner`: kotlin.String, `name`: kotlin.String): RepoActionState {
+            return FfiConverterTypeRepoActionState.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.uniffi_gh_trend_core_fn_method_ghtrendcore_repo_action_state(
+        it,
+        
+        FfiConverterString.lower(`owner`),
+        FfiConverterString.lower(`name`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(CoreException::class)override fun `setStar`(`owner`: kotlin.String, `name`: kotlin.String, `starred`: kotlin.Boolean): RepoActionState {
+            return FfiConverterTypeRepoActionState.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.uniffi_gh_trend_core_fn_method_ghtrendcore_set_star(
+        it,
+        
+        FfiConverterString.lower(`owner`),
+        FfiConverterString.lower(`name`),
+        FfiConverterBoolean.lower(`starred`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(CoreException::class)override fun `setWatch`(`owner`: kotlin.String, `name`: kotlin.String, `watching`: kotlin.Boolean): RepoActionState {
+            return FfiConverterTypeRepoActionState.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.uniffi_gh_trend_core_fn_method_ghtrendcore_set_watch(
+        it,
+        
+        FfiConverterString.lower(`owner`),
+        FfiConverterString.lower(`name`),
+        FfiConverterBoolean.lower(`watching`),_status)
+}
+    }
+    )
+    }
+    
+
+    
 
     
 
@@ -1619,6 +1807,67 @@ public object FfiConverterTypeGhTrendCore: FfiConverter<GhTrendCore, Long> {
 
     override fun write(value: GhTrendCore, buf: ByteBuffer) {
         buf.putLong(lower(value))
+    }
+}
+
+
+
+data class AuthSession (
+    val `login`: kotlin.String
+    , 
+    val `name`: kotlin.String?
+    , 
+    val `email`: kotlin.String?
+    , 
+    val `avatarUrl`: kotlin.String?
+    , 
+    val `scopes`: List<kotlin.String>
+    , 
+    /**
+     * Unix seconds, 0 when the token has no expiry.
+     */
+    val `expiresAtEpochSeconds`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeAuthSession: FfiConverterRustBuffer<AuthSession> {
+    override fun read(buf: ByteBuffer): AuthSession {
+        return AuthSession(
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: AuthSession) = (
+            FfiConverterString.allocationSize(value.`login`) +
+            FfiConverterOptionalString.allocationSize(value.`name`) +
+            FfiConverterOptionalString.allocationSize(value.`email`) +
+            FfiConverterOptionalString.allocationSize(value.`avatarUrl`) +
+            FfiConverterSequenceString.allocationSize(value.`scopes`) +
+            FfiConverterULong.allocationSize(value.`expiresAtEpochSeconds`)
+    )
+
+    override fun write(value: AuthSession, buf: ByteBuffer) {
+            FfiConverterString.write(value.`login`, buf)
+            FfiConverterOptionalString.write(value.`name`, buf)
+            FfiConverterOptionalString.write(value.`email`, buf)
+            FfiConverterOptionalString.write(value.`avatarUrl`, buf)
+            FfiConverterSequenceString.write(value.`scopes`, buf)
+            FfiConverterULong.write(value.`expiresAtEpochSeconds`, buf)
     }
 }
 
@@ -1783,6 +2032,62 @@ public object FfiConverterTypeCoreInfo: FfiConverterRustBuffer<CoreInfo> {
 
 
 
+/**
+ * What the UI shows while the user approves the app in a browser.
+ */
+data class DeviceCode (
+    val `deviceCode`: kotlin.String
+    , 
+    val `userCode`: kotlin.String
+    , 
+    val `verificationUri`: kotlin.String
+    , 
+    val `expiresInSeconds`: kotlin.ULong
+    , 
+    val `intervalSeconds`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDeviceCode: FfiConverterRustBuffer<DeviceCode> {
+    override fun read(buf: ByteBuffer): DeviceCode {
+        return DeviceCode(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: DeviceCode) = (
+            FfiConverterString.allocationSize(value.`deviceCode`) +
+            FfiConverterString.allocationSize(value.`userCode`) +
+            FfiConverterString.allocationSize(value.`verificationUri`) +
+            FfiConverterULong.allocationSize(value.`expiresInSeconds`) +
+            FfiConverterULong.allocationSize(value.`intervalSeconds`)
+    )
+
+    override fun write(value: DeviceCode, buf: ByteBuffer) {
+            FfiConverterString.write(value.`deviceCode`, buf)
+            FfiConverterString.write(value.`userCode`, buf)
+            FfiConverterString.write(value.`verificationUri`, buf)
+            FfiConverterULong.write(value.`expiresInSeconds`, buf)
+            FfiConverterULong.write(value.`intervalSeconds`, buf)
+    }
+}
+
+
+
 data class LanguageColor (
     val `language`: kotlin.String
     , 
@@ -1816,6 +2121,47 @@ public object FfiConverterTypeLanguageColor: FfiConverterRustBuffer<LanguageColo
     override fun write(value: LanguageColor, buf: ByteBuffer) {
             FfiConverterString.write(value.`language`, buf)
             FfiConverterString.write(value.`color`, buf)
+    }
+}
+
+
+
+/**
+ * What GitHub says about the signed-in user for one repository.
+ */
+data class RepoActionState (
+    val `starred`: kotlin.Boolean
+    , 
+    val `watching`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeRepoActionState: FfiConverterRustBuffer<RepoActionState> {
+    override fun read(buf: ByteBuffer): RepoActionState {
+        return RepoActionState(
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: RepoActionState) = (
+            FfiConverterBoolean.allocationSize(value.`starred`) +
+            FfiConverterBoolean.allocationSize(value.`watching`)
+    )
+
+    override fun write(value: RepoActionState, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`starred`, buf)
+            FfiConverterBoolean.write(value.`watching`, buf)
     }
 }
 
@@ -2046,6 +2392,36 @@ sealed class CoreException: kotlin.Exception() {
             get() = "detail=${ `detail` }"
     }
     
+    class Crypto(
+        
+        val `detail`: kotlin.String
+        ) : CoreException() {
+        override val message
+            get() = "detail=${ `detail` }"
+    }
+    
+    class GraphQl(
+        
+        val `detail`: kotlin.String
+        ) : CoreException() {
+        override val message
+            get() = "detail=${ `detail` }"
+    }
+    
+    class Auth(
+        
+        val `detail`: kotlin.String
+        ) : CoreException() {
+        override val message
+            get() = "detail=${ `detail` }"
+    }
+    
+    class NotSignedIn(
+        ) : CoreException() {
+        override val message
+            get() = ""
+    }
+    
 
     
 
@@ -2081,6 +2457,16 @@ public object FfiConverterTypeCoreError : FfiConverterRustBuffer<CoreException> 
             5 -> CoreException.Config(
                 FfiConverterString.read(buf),
                 )
+            6 -> CoreException.Crypto(
+                FfiConverterString.read(buf),
+                )
+            7 -> CoreException.GraphQl(
+                FfiConverterString.read(buf),
+                )
+            8 -> CoreException.Auth(
+                FfiConverterString.read(buf),
+                )
+            9 -> CoreException.NotSignedIn()
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
     }
@@ -2113,6 +2499,25 @@ public object FfiConverterTypeCoreError : FfiConverterRustBuffer<CoreException> 
                 4UL
                 + FfiConverterString.allocationSize(value.`detail`)
             )
+            is CoreException.Crypto -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+                + FfiConverterString.allocationSize(value.`detail`)
+            )
+            is CoreException.GraphQl -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+                + FfiConverterString.allocationSize(value.`detail`)
+            )
+            is CoreException.Auth -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+                + FfiConverterString.allocationSize(value.`detail`)
+            )
+            is CoreException.NotSignedIn -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
         }
     }
 
@@ -2142,6 +2547,25 @@ public object FfiConverterTypeCoreError : FfiConverterRustBuffer<CoreException> 
             is CoreException.Config -> {
                 buf.putInt(5)
                 FfiConverterString.write(value.`detail`, buf)
+                Unit
+            }
+            is CoreException.Crypto -> {
+                buf.putInt(6)
+                FfiConverterString.write(value.`detail`, buf)
+                Unit
+            }
+            is CoreException.GraphQl -> {
+                buf.putInt(7)
+                FfiConverterString.write(value.`detail`, buf)
+                Unit
+            }
+            is CoreException.Auth -> {
+                buf.putInt(8)
+                FfiConverterString.write(value.`detail`, buf)
+                Unit
+            }
+            is CoreException.NotSignedIn -> {
+                buf.putInt(9)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -2215,6 +2639,38 @@ public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?>
         } else {
             buf.put(1)
             FfiConverterString.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeAuthSession: FfiConverterRustBuffer<AuthSession?> {
+    override fun read(buf: ByteBuffer): AuthSession? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeAuthSession.read(buf)
+    }
+
+    override fun allocationSize(value: AuthSession?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeAuthSession.allocationSize(value)
+        }
+    }
+
+    override fun write(value: AuthSession?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeAuthSession.write(value, buf)
         }
     }
 }
