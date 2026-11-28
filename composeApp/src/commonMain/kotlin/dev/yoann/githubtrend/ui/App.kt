@@ -50,16 +50,8 @@ fun App() {
     val store = remember(gateway) { gateway?.let { TrendingStore(it, scope) } }
     val account = remember(gateway) { gateway?.let { AccountStore(it, scope) } }
 
-    val theme = store?.state?.prefs?.theme ?: "system"
-    val systemDark = isSystemInDarkTheme()
-
-    GithubTrendTheme(
-        darkTheme = when (theme) {
-            "dark" -> true
-            "light" -> false
-            else -> systemDark
-        },
-    ) {
+    val prefs = store?.state?.prefs
+    GithubTrendTheme(mode = prefs?.theme ?: "system", accent = prefs?.accent) {
         if (gateway != null && store != null && account != null) {
             LaunchedEffect(store, account) {
                 store.start()

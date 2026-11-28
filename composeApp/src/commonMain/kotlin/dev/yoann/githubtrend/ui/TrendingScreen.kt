@@ -119,6 +119,7 @@ fun TrendingScreen(store: TrendingStore, account: AccountStore) {
             stats = state.stats,
             appVersion = store.appVersion,
             onTheme = { theme -> store.updatePrefs { it.copy(theme = theme) } },
+            onAccent = { hex -> store.updatePrefs { it.copy(accent = hex) } },
             onAutoRefresh = { enabled -> store.updatePrefs { it.copy(autoRefresh = enabled) } },
             onAutoRefreshMinutes = { minutes ->
                 store.updatePrefs { it.copy(autoRefreshMinutes = minutes.toUInt()) }

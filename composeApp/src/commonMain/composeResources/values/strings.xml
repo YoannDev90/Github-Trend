@@ -85,4 +85,10 @@
     <string name="age_years">%1$d y ago</string>
     <string name="bytes_kb">%1$s KB</string>
     <string name="bytes_mb">%1$s MB</string>
+    <string name="theme_black">Black (OLED)</string>
+    <string name="edit_theme">Edit theme…</string>
+    <string name="accent_label">Accent</string>
+    <string name="accent_auto">Auto</string>
+    <string name="preview_label">Preview</string>
+    <string name="theme_reset">Reset the accent</string>
 </resources>

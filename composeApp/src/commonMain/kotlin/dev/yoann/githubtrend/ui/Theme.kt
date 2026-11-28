@@ -2,6 +2,7 @@ package dev.yoann.githubtrend.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -9,6 +10,8 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 
 /**
  * Dark is not the light palette inverted: the layers do the work.
@@ -56,6 +59,47 @@ private val Dark = darkColorScheme(
     surfaceContainerHighest = Color(0xFF1E2733),
 )
 
+/**
+ * True black for OLED panels: the page is `#000000`, so a pixel that is not
+ * strictly necessary stays off. Layers climb from there as they do in [Dark].
+ */
+private val Black = darkColorScheme(
+    primary = Color(0xFF4C9AFF),
+    onPrimary = Color(0xFF07121F),
+    primaryContainer = Color(0xFF102A44),
+    onPrimaryContainer = Color(0xFFD6E9FF),
+    inversePrimary = Color(0xFF0B5FCB),
+    secondary = Color(0xFF4ADE80),
+    onSecondary = Color(0xFF04170B),
+    secondaryContainer = Color(0xFF102214),
+    onSecondaryContainer = Color(0xFFB7F5C8),
+    tertiary = Color(0xFFC79BFF),
+    onTertiary = Color(0xFF1B0B2B),
+    background = Color(0xFF000000),
+    onBackground = Color(0xFFEDF1F7),
+    surface = Color(0xFF0B0B0D),
+    onSurface = Color(0xFFEDF1F7),
+    surfaceVariant = Color(0xFF17171A),
+    onSurfaceVariant = Color(0xFF9AA1AC),
+    surfaceTint = Color(0xFF0B0B0D),
+    inverseSurface = Color(0xFFEDF1F7),
+    inverseOnSurface = Color(0xFF0B0B0D),
+    error = Color(0xFFFF6B62),
+    onError = Color(0xFF2B0705),
+    errorContainer = Color(0xFF3E110F),
+    onErrorContainer = Color(0xFFFFD9D6),
+    outline = Color(0xFF3A3A44),
+    outlineVariant = Color(0xFF1F1F24),
+    scrim = Color(0xFF000000),
+    surfaceBright = Color(0xFF26262C),
+    surfaceDim = Color(0xFF000000),
+    surfaceContainerLowest = Color(0xFF000000),
+    surfaceContainerLow = Color(0xFF08080A),
+    surfaceContainer = Color(0xFF0E0E11),
+    surfaceContainerHigh = Color(0xFF16161A),
+    surfaceContainerHighest = Color(0xFF1D1D22),
+)
+
 private val Light = lightColorScheme(
     primary = Color(0xFF0969DA),
     onPrimary = Color(0xFFFFFFFF),
@@ -93,12 +137,41 @@ private val Light = lightColorScheme(
     surfaceContainerHighest = Color(0xFFE7EBEF),
 )
 
+/**
+ * Resolves a stored preference pair into a scheme.
+ *
+ * [mode] is one of `system`, `light`, `dark`, `black`; [accent] is `#RRGGBB`
+ * or `null` to keep the theme's own accent. An accent only rewrites the
+ * primary family, so every layer built in the palettes above survives.
+ */
+fun schemeFor(mode: String, accent: String?, systemDark: Boolean): ColorScheme {
+    val base = when (mode) {
+        "light" -> Light
+        "dark" -> Dark
+        "black" -> Black
+        else -> if (systemDark) Dark else Light
+    }
+    val tint = parseHexColor(accent) ?: return base
+
+    // Dark text on a bright accent, white on a deep one: the threshold is the
+    // usual 0.45 relative luminance, about where both start to read.
+    val onTint = if (tint.luminance() > 0.45f) Color(0xFF0A0F16) else Color(0xFFFFFFFF)
+    return base.copy(
+        primary = tint,
+        onPrimary = onTint,
+        primaryContainer = lerp(base.surfaceVariant, tint, 0.28f),
+        onPrimaryContainer = base.onSurface,
+        inversePrimary = tint,
+    )
+}
+
 @Composable
 fun GithubTrendTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    mode: String = "system",
+    accent: String? = null,
     content: @Composable () -> Unit,
 ) {
-    val scheme = if (darkTheme) Dark else Light
+    val scheme = schemeFor(mode, accent, isSystemInDarkTheme())
     MaterialTheme(colorScheme = scheme, typography = Typography()) {
         // MaterialTheme leaves LocalContentColor at black, so any Text without
         // an explicit colour disappears on a dark background.

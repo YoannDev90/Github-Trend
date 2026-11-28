@@ -37,7 +37,7 @@ data class TrendingUiState(
     val error: String? = null,
     /** Repositories the user hid, oldest first. */
     val dismissed: List<String> = emptyList(),
-    val prefs: Preferences = Preferences("system", false, 15u, true, "daily", emptyList()),
+    val prefs: Preferences = Preferences("system", null, false, 15u, true, "daily", emptyList()),
     val stats: CacheStats? = null,
     /** slug -> counters, licence, topics, language mix, dates. */
     val facts: Map<String, RepoFacts> = emptyMap(),

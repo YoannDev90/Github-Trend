@@ -16,12 +16,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -46,6 +52,8 @@ import dev.yoann.githubtrend.resources.close
 import dev.yoann.githubtrend.resources.remember_period
 import dev.yoann.githubtrend.resources.remember_period_hint
 import dev.yoann.githubtrend.resources.settings
+import dev.yoann.githubtrend.resources.edit_theme
+import dev.yoann.githubtrend.resources.theme_black
 import dev.yoann.githubtrend.resources.theme_dark
 import dev.yoann.githubtrend.resources.theme_light
 import dev.yoann.githubtrend.resources.theme_system
@@ -60,12 +68,24 @@ fun SettingsDialog(
     stats: CacheStats?,
     appVersion: String,
     onTheme: (String) -> Unit,
+    onAccent: (String?) -> Unit,
     onAutoRefresh: (Boolean) -> Unit,
     onAutoRefreshMinutes: (Int) -> Unit,
     onRememberPeriod: (Boolean) -> Unit,
     onClearCache: (CacheTable) -> Unit,
     onClose: () -> Unit,
 ) {
+    var showThemeEditor by remember { mutableStateOf(false) }
+
+    if (showThemeEditor) {
+        ThemeEditorDialog(
+            prefs = prefs,
+            onTheme = onTheme,
+            onAccent = onAccent,
+            onClose = { showThemeEditor = false },
+        )
+    }
+
     Dialog(onDismissRequest = onClose) {
         Surface(
             shape = RoundedCornerShape(18.dp),
@@ -91,8 +111,16 @@ fun SettingsDialog(
                     SectionTitle(stringResource(Res.string.appearance))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ThemeChip(prefs.theme == "system", stringResource(Res.string.theme_system)) { onTheme("system") }
-                        ThemeChip(prefs.theme == "dark", stringResource(Res.string.theme_dark)) { onTheme("dark") }
                         ThemeChip(prefs.theme == "light", stringResource(Res.string.theme_light)) { onTheme("light") }
+                        ThemeChip(prefs.theme == "dark", stringResource(Res.string.theme_dark)) { onTheme("dark") }
+                        ThemeChip(prefs.theme == "black", stringResource(Res.string.theme_black)) { onTheme("black") }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    TextButton(
+                        onClick = { showThemeEditor = true },
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                    ) {
+                        Text(stringResource(Res.string.edit_theme), style = MaterialTheme.typography.labelMedium)
                     }
 
                     SectionTitle(stringResource(Res.string.auto_refresh))
@@ -154,7 +182,7 @@ fun SettingsDialog(
 }
 
 @Composable
-private fun SectionTitle(text: String) {
+internal fun SectionTitle(text: String) {
     Spacer(Modifier.height(16.dp))
     Text(
         text,
