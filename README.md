@@ -17,15 +17,40 @@ Desktop and mobile client for GitHub Trending. Rust core, Compose Multiplatform 
 Not ported yet (the previous release had them): GitHub login / starring / watching,
 per-repository detail screen, image disk cache, settings screen.
 
-## Install a published build
+## Install
 
-`scripts/install.sh` downloads a release, checks it against its `SHA256SUMS`,
-installs it and adds a launcher:
+Straight from GitHub, nothing to clone. The script resolves the newest build,
+verifies it against the release's `SHA256SUMS`, then installs it:
+
+```bash
+# Linux desktop: unpacks to ~/.local/opt/GithubTrend, adds ~/.local/bin/github-trend
+# and a menu entry
+curl -fsSL https://github.com/YoannDev90/Github-Trend/releases/download/preview/install.sh | bash
+
+# Android, over adb (USB debugging on)
+curl -fsSL https://github.com/YoannDev90/Github-Trend/releases/download/preview/install.sh -o install.sh
+bash install.sh --platform android
+
+# remove it again (the data folder in ~/.local/share/Github_Trend stays)
+curl -fsSL https://github.com/YoannDev90/Github-Trend/releases/download/preview/install.sh | bash -s -- --uninstall
+```
+
+`preview` is a rolling tag republished on every build, so those URLs keep
+working. To pin a specific build, add `--version preview-4` (or any `preview-N`
+tag); `--help` lists the rest. On Arch, Fedora and anything that is not Debian,
+add `--with-deps`: the script inspects `ldd`, maps what is missing to packages
+for pacman/apt/dnf/zypper and installs them, which is what normally makes the
+first launch fail (`libasound.so.2`, `libGL.so.1`).
+
+Prefer a file? Grab it from the same tag: `github-trend-<sha>-linux.deb`,
+`github-trend-<sha>-linux.tar.gz`, `github-trend-<sha>-android.apk`.
+
+From a checkout, the same script installs a local build:
 
 ```bash
 bash scripts/install.sh                     # newest build, desktop, ~/.local
 bash scripts/install.sh --platform android  # newest build over adb
-bash scripts/install.sh --uninstall
+bash scripts/install.sh --file dist/github-trend-<sha>-linux.tar.gz
 ```
 
 On desktop it unpacks to `~/.local/opt/GithubTrend`, writes

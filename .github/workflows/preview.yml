@@ -105,3 +105,17 @@ jobs:
             --prerelease \
             --title "Preview $sha (build ${{ github.run_number }})" \
             --notes-file notes.md
+
+      # Stable download URL for the README: /releases/download/preview/install.sh
+      - name: Republish under the rolling preview tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          sha=$(git rev-parse --short HEAD)
+          gh release delete preview --yes --cleanup-tag >/dev/null 2>&1 || true
+          gh release create preview dist/* \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --title "Rolling preview ($sha)" \
+            --notes-file notes.md
