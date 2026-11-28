@@ -127,8 +127,10 @@ impl Http {
                     let remaining = header(&response, "x-ratelimit-remaining");
                     let elapsed_ms = started.elapsed().as_millis() as u64;
 
+                    // Per-request lines are for a debug session: at the default
+                    // level they would bury the lifecycle events.
                     if status.is_success() {
-                        tracing::info!(
+                        tracing::debug!(
                             target: "gh_trend_core::http",
                             method,
                             url = %redacted,
