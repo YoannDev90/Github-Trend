@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">GitHub Trend</string>
+    <string name="search_placeholder">Rechercher un dépôt, un langage…</string>
+    <string name="period">Période</string>
+    <string name="range_today">Aujourd\'hui</string>
+    <string name="range_week">Cette semaine</string>
+    <string name="range_month">Ce mois</string>
+    <string name="range_all">Tout temps</string>
+    <string name="refresh">Rafraîchir</string>
+    <string name="languages">Langages</string>
+    <string name="all_languages">Tous les langages</string>
+    <string name="source_network">en direct</string>
+    <string name="source_cache">en cache</string>
+    <string name="source_stale">copie hors ligne</string>
+    <string name="empty_title">Rien à afficher</string>
+    <string name="empty_body">Lancez le chargement des tendances pour commencer.</string>
+    <string name="error_title">Impossible de charger les tendances</string>
+    <string name="retry">Réessayer</string>
+    <string name="open">Ouvrir</string>
+    <string name="repo_count">%1$d dépôts</string>
+    <string name="no_results">Aucun dépôt ne correspond à cette recherche.</string>
+    <string name="boot_failed">Le noyau natif n\'a pas pu démarrer. Vérifiez le dossier de base de données et la bibliothèque embarquée.</string>
+</resources>

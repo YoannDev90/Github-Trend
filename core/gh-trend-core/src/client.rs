@@ -1,0 +1,138 @@
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use crate::config::Config;
+use crate::db::{CacheStats, CacheTable, Db};
+use crate::error::CoreError;
+use crate::http::Http;
+use crate::logging;
+use crate::model::{LanguageColor, TrendingRepo};
+use crate::trending::{self, TrendingResult};
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct CoreInfo {
+    pub version: String,
+    pub data_dir: String,
+    pub database_path: String,
+    pub log_directory: String,
+    pub trending_url: String,
+    pub database_schema: String,
+}
+
+/// The single entry point used by Compose. One instance per app process; all
+/// methods are cheap to call from any thread.
+#[derive(uniffi::Object)]
+pub struct GhTrendCore {
+    config: Config,
+    db: Db,
+    http: Http,
+    info: CoreInfo,
+}
+
+#[uniffi::export]
+impl GhTrendCore {
+    #[uniffi::constructor]
+    pub fn new(data_dir: String) -> Result<Arc<Self>, CoreError> {
+        let data_dir = PathBuf::from(data_dir);
+        std::fs::create_dir_all(&data_dir)?;
+
+        let config = Config::load(&data_dir)?;
+        logging::init(&config.log_directory(&data_dir), &config.app.log_file_prefix)?;
+
+        tracing::info!(
+            version = env!("CARGO_PKG_VERSION"),
+            directory = %data_dir.display(),
+            "starting gh-trend-core"
+        );
+
+        let database_path = config.database_path(&data_dir);
+        let db = Db::open(&database_path)?;
+        let http = Http::new(&config)?;
+
+        let info = CoreInfo {
+            version: env!("CARGO_PKG_VERSION").to_string(),
+            data_dir: data_dir.display().to_string(),
+            database_path: database_path.display().to_string(),
+            log_directory: config.log_directory(&data_dir).display().to_string(),
+            trending_url: config.github.trending_url.clone(),
+            database_schema: "2".to_string(),
+        };
+
+        Ok(Arc::new(Self {
+            config,
+            db,
+            http,
+            info,
+        }))
+    }
+
+    pub fn info(&self) -> CoreInfo {
+        self.info.clone()
+    }
+
+    /// Fetches trending repositories. With `force = false` a fresh cache wins;
+    /// on network failure an expired cache is served instead of an error.
+    pub fn fetch_trending(
+        &self,
+        since: Option<String>,
+        language: Option<String>,
+        force: bool,
+    ) -> Result<TrendingResult, CoreError> {
+        trending::fetch(
+            &self.db,
+            &self.http,
+            &self.config,
+            since.as_deref(),
+            language.as_deref(),
+            force,
+        )
+    }
+
+    /// Instant, offline-friendly read of whatever is in the database, even if
+    /// expired. Used to paint the list on first frame.
+    pub fn cached_trending(
+        &self,
+        since: Option<String>,
+        language: Option<String>,
+    ) -> Result<Vec<TrendingRepo>, CoreError> {
+        trending::cached(
+            &self.db,
+            &self.config,
+            since.as_deref(),
+            language.as_deref(),
+        )
+    }
+
+    pub fn language_colors(&self, force: bool) -> Result<Vec<LanguageColor>, CoreError> {
+        trending::language_colors(&self.db, &self.http, &self.config, force)
+    }
+
+    pub fn clear_cache(&self, table: CacheTable) -> Result<u64, CoreError> {
+        let removed = self.db.clear(table)?;
+        tracing::info!(?table, removed, "cache cleared");
+        Ok(removed)
+    }
+
+    pub fn cache_stats(&self) -> Result<CacheStats, CoreError> {
+        self.db.stats()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn constructs_against_a_fresh_directory() {
+        let dir = tempfile::tempdir().unwrap();
+        let core = GhTrendCore::new(dir.path().display().to_string()).unwrap();
+
+        let info = core.info();
+        assert!(info.database_path.ends_with("github-trend.db"));
+        assert!(std::path::Path::new(&info.database_path).exists());
+
+        let stats = core.cache_stats().unwrap();
+        assert_eq!(stats.trending_entries, 0);
+        assert!(core.cached_trending(Some("daily".into()), None).unwrap().is_empty());
+    }
+}

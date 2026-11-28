@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">GitHub Trend</string>
+    <string name="search_placeholder">Search repositories, languages…</string>
+    <string name="period">Period</string>
+    <string name="range_today">Today</string>
+    <string name="range_week">This week</string>
+    <string name="range_month">This month</string>
+    <string name="range_all">All time</string>
+    <string name="refresh">Refresh</string>
+    <string name="languages">Languages</string>
+    <string name="all_languages">All languages</string>
+    <string name="source_network">live</string>
+    <string name="source_cache">cached</string>
+    <string name="source_stale">offline copy</string>
+    <string name="empty_title">Nothing to show yet</string>
+    <string name="empty_body">Pull the trending feed to get started.</string>
+    <string name="error_title">Could not load trending</string>
+    <string name="retry">Retry</string>
+    <string name="open">Open</string>
+    <string name="repo_count">%1$d repositories</string>
+    <string name="no_results">No repository matches this search.</string>
+    <string name="boot_failed">The native core could not start. Check the database folder and the bundled library.</string>
+</resources>

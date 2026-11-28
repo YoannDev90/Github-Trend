@@ -1,0 +1,26 @@
+//! Core engine for GitHub Trend.
+//!
+//! Owns everything that is not UI: HTTP access to the trending feed and the
+//! colours catalog, the SQLite cache, retries, logging. Exposed to Kotlin
+//! through UniFFI (`dev.yoann.githubtrend.core`).
+
+uniffi::setup_scaffolding!();
+
+mod client;
+mod config;
+mod db;
+mod error;
+mod http;
+mod logging;
+mod model;
+mod text;
+mod trending;
+
+pub use client::{CoreInfo, GhTrendCore};
+pub use db::{CacheStats, CacheTable};
+pub use error::CoreError;
+pub use model::{Builder, LanguageColor, TrendingRepo};
+pub use trending::{DataSource, TrendingResult};
+
+/// Convenience re-exports for the Kotlin bindings generator.
+pub use config::Config;

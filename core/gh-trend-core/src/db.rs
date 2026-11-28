@@ -1,0 +1,220 @@
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+use rusqlite::{Connection, OptionalExtension, params};
+
+use crate::error::CoreError;
+
+const SCHEMA: &str = include_str!("../schema.sql");
+
+/// Thin, synchronous wrapper around the SQLite cache.
+///
+/// The schema is the one shipped by the Avalonia app, so pointing this at an
+/// existing `github-trend.db` keeps the user's cache and preferences.
+pub struct Db {
+    conn: Mutex<Connection>,
+    path: PathBuf,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct CacheStats {
+    pub trending_entries: u64,
+    pub colors_entries: u64,
+    pub repository_details_entries: u64,
+    pub image_entries: u64,
+    pub database_size_bytes: u64,
+    pub database_path: String,
+}
+
+impl Db {
+    pub fn open(path: &Path) -> Result<Self, CoreError> {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+
+        let conn = Connection::open(path)?;
+        conn.busy_timeout(std::time::Duration::from_secs(5))?;
+        conn.pragma_update(None, "journal_mode", "WAL")?;
+        conn.pragma_update(None, "synchronous", "NORMAL")?;
+        conn.pragma_update(None, "foreign_keys", "ON")?;
+
+        let db = Self {
+            conn: Mutex::new(conn),
+            path: path.to_path_buf(),
+        };
+        db.ensure_schema()?;
+        Ok(db)
+    }
+
+    fn ensure_schema(&self) -> Result<(), CoreError> {
+        let conn = self.lock();
+        conn.execute_batch(SCHEMA)?;
+        Ok(())
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, Connection> {
+        // A poisoned mutex means a previous caller panicked while holding the
+        // connection; SQLite itself is still consistent, so recovering is safe.
+        self.conn.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    pub fn trending_json(&self, cache_key: &str) -> Result<Option<String>, CoreError> {
+        self.trending_json_query(cache_key, true)
+    }
+
+    pub fn trending_json_allow_expired(&self, cache_key: &str) -> Result<Option<String>, CoreError> {
+        self.trending_json_query(cache_key, false)
+    }
+
+    fn trending_json_query(&self, cache_key: &str, fresh_only: bool) -> Result<Option<String>, CoreError> {
+        let conn = self.lock();
+        let sql = if fresh_only {
+            "SELECT data_json FROM trending_cache
+             WHERE cache_key = ?1 AND expires_at_utc > datetime('now')"
+        } else {
+            "SELECT data_json FROM trending_cache WHERE cache_key = ?1"
+        };
+
+        Ok(conn
+            .query_row(sql, params![cache_key], |row| row.get::<_, String>(0))
+            .optional()?)
+    }
+
+    pub fn put_trending(
+        &self,
+        cache_key: &str,
+        since: &str,
+        language: Option<&str>,
+        data_json: &str,
+        ttl_hours: u32,
+    ) -> Result<(), CoreError> {
+        let conn = self.lock();
+        conn.execute(
+            "INSERT INTO trending_cache (cache_key, since, language, data_json, cached_at_utc, expires_at_utc)
+             VALUES (?1, ?2, ?3, ?4, datetime('now'), datetime('now', ?5))
+             ON CONFLICT(cache_key) DO UPDATE SET
+                since = excluded.since,
+                language = excluded.language,
+                data_json = excluded.data_json,
+                cached_at_utc = excluded.cached_at_utc,
+                expires_at_utc = excluded.expires_at_utc",
+            params![cache_key, since, language, data_json, format!("+{ttl_hours} hours")],
+        )?;
+        Ok(())
+    }
+
+    pub fn colors_json(&self) -> Result<Option<String>, CoreError> {
+        let conn = self.lock();
+        Ok(conn
+            .query_row(
+                "SELECT data_json FROM colors_cache WHERE expires_at_utc > datetime('now')
+                 ORDER BY id DESC LIMIT 1",
+                [],
+                |row| row.get::<_, String>(0),
+            )
+            .optional()?)
+    }
+
+    pub fn put_colors(&self, data_json: &str, ttl_hours: u32) -> Result<(), CoreError> {
+        let conn = self.lock();
+        conn.execute("DELETE FROM colors_cache", [])?;
+        conn.execute(
+            "INSERT INTO colors_cache (data_json, cached_at_utc, expires_at_utc)
+             VALUES (?1, datetime('now'), datetime('now', ?2))",
+            params![data_json, format!("+{ttl_hours} hours")],
+        )?;
+        Ok(())
+    }
+
+    pub fn clear(&self, table: CacheTable) -> Result<u64, CoreError> {
+        let conn = self.lock();
+        Ok(conn.execute(&format!("DELETE FROM {}", table.as_str()), [])? as u64)
+    }
+
+    pub fn stats(&self) -> Result<CacheStats, CoreError> {
+        let conn = self.lock();
+        let count = |table: &str| -> Result<u64, CoreError> {
+            Ok(conn.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| {
+                row.get::<_, i64>(0)
+            })? as u64)
+        };
+
+        let size = std::fs::metadata(&self.path).map(|meta| meta.len()).unwrap_or(0);
+        Ok(CacheStats {
+            trending_entries: count("trending_cache")?,
+            colors_entries: count("colors_cache")?,
+            repository_details_entries: count("repository_details_cache")?,
+            image_entries: count("image_cache")?,
+            database_size_bytes: size,
+            database_path: self.path.display().to_string(),
+        })
+    }
+}
+
+#[derive(Debug, Clone, Copy, uniffi::Enum)]
+pub enum CacheTable {
+    Trending,
+    Colors,
+    RepositoryDetails,
+    Images,
+}
+
+impl CacheTable {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Trending => "trending_cache",
+            Self::Colors => "colors_cache",
+            Self::RepositoryDetails => "repository_details_cache",
+            Self::Images => "image_cache",
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn schema_is_created_and_cache_round_trips() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Db::open(&dir.path().join("test.db")).unwrap();
+
+        assert_eq!(db.trending_json("key").unwrap(), None);
+
+        db.put_trending("key", "daily", Some("Rust"), r#"[{"name":"a/b"}]"#, 24)
+            .unwrap();
+        assert_eq!(
+            db.trending_json("key").unwrap().as_deref(),
+            Some(r#"[{"name":"a/b"}]"#)
+        );
+
+        let stats = db.stats().unwrap();
+        assert_eq!(stats.trending_entries, 1);
+        assert!(stats.database_size_bytes > 0);
+
+        assert_eq!(db.clear(CacheTable::Trending).unwrap(), 1);
+        assert_eq!(db.trending_json("key").unwrap(), None);
+    }
+
+    #[test]
+    fn expired_entries_are_hidden_but_kept_for_fallback() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Db::open(&dir.path().join("test.db")).unwrap();
+
+        db.put_trending("key", "daily", None, "payload", 0).unwrap();
+        assert_eq!(db.trending_json("key").unwrap(), None);
+        assert_eq!(
+            db.trending_json_allow_expired("key").unwrap().as_deref(),
+            Some("payload")
+        );
+    }
+
+    #[test]
+    fn opening_an_existing_database_is_idempotent() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("test.db");
+        drop(Db::open(&path).unwrap());
+        let reopened = Db::open(&path).unwrap();
+        assert_eq!(reopened.stats().unwrap().trending_entries, 0);
+    }
+}

@@ -1,0 +1,31 @@
+{
+  "github": {
+    "trendingUrl": "https://githubtrending.lessx.xyz/trending",
+    "colorsUrl": "https://raw.githubusercontent.com/ozh/github-colors/master/colors.json",
+    "openGraphBannerUrl": "https://opengraph.githubassets.com/1/{owner}/{name}",
+    "apiBaseUrl": "https://api.github.com",
+    "userAgent": "Github-Trend/2.0 (+https://github.com/YoannDev90/Github-Trend)",
+    "apiAccept": "application/vnd.github+json",
+    "apiVersion": "2022-11-28",
+    "clientId": "Ov23liF9LELIduw9N0kH",
+    "deviceCodeEndpoint": "https://github.com/login/device/code",
+    "accessTokenEndpoint": "https://github.com/login/oauth/access_token",
+    "graphQlEndpoint": "https://api.github.com/graphql",
+    "scopePublic": "read:user user:email public_repo notifications",
+    "scopePrivate": "read:user user:email repo notifications"
+  },
+  "trending": {
+    "trendingCacheTtlHours": 24,
+    "colorsCacheTtlHours": 24,
+    "repositoryDetailsCacheTtlHours": 1,
+    "maxRetries": 3,
+    "baseBackoffMilliseconds": 700,
+    "requestTimeoutSeconds": 30,
+    "connectTimeoutSeconds": 15
+  },
+  "app": {
+    "databaseFileName": "github-trend.db",
+    "logDirectoryName": "logs",
+    "logFilePrefix": "app"
+  }
+}

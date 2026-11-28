@@ -1,0 +1,96 @@
+package dev.yoann.githubtrend.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.compose.LocalPlatformContext
+import coil3.network.ktor3.KtorNetworkFetcherFactory
+import coil3.request.crossfade
+import dev.yoann.githubtrend.data.CoreGateway
+import dev.yoann.githubtrend.resources.Res
+import dev.yoann.githubtrend.resources.boot_failed
+import dev.yoann.githubtrend.resources.error_title
+import org.jetbrains.compose.resources.stringResource
+
+@Composable
+fun App() {
+    GithubTrendTheme {
+        val context = LocalPlatformContext.current
+        LaunchedEffect(Unit) {
+            SingletonImageLoader.setSafe {
+                ImageLoader.Builder(context)
+                    .components { add(KtorNetworkFetcherFactory()) }
+                    .crossfade(true)
+                    .build()
+            }
+        }
+
+        val boot = remember { runCatching { CoreGateway() } }
+
+        if (boot.isSuccess) {
+            val gateway = boot.getOrThrow()
+            val scope = rememberCoroutineScope()
+            val store = remember(gateway) { TrendingStore(gateway, scope) }
+
+            LaunchedEffect(store) { store.start() }
+            DisposableEffect(gateway) { onDispose { gateway.close() } }
+
+            TrendingScreen(store)
+        } else {
+            BootFailure(boot.exceptionOrNull())
+        }
+    }
+}
+
+@Composable
+private fun BootFailure(error: Throwable?) {
+    Box(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(32.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                stringResource(Res.string.error_title),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.error,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                stringResource(Res.string.boot_failed),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            error?.message?.let { message ->
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+    }
+}

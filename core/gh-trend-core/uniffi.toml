@@ -1,0 +1,4 @@
+[bindings.kotlin]
+package_name = "dev.yoann.githubtrend.core"
+cdylib_name = "gh_trend_core"
+generate_immutable_records = true

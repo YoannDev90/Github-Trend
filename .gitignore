@@ -63,3 +63,12 @@ publish/
 out/
 packages/
 release-assets/
+
+# ── Rust core + Compose rewrite ─────────────────────────────
+core/target/
+.gradle/
+build/
+**/build/
+local.properties
+.kotlin/
+*.hprof
