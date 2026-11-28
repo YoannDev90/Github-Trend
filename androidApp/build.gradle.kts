@@ -2,6 +2,10 @@ plugins {
     alias(libs.plugins.androidApplication)
 }
 
+val appNamespace = providers.gradleProperty("appNamespace").get()
+val appVersion = rootProject.extra["appVersion"] as String
+val ndkVersion = providers.gradleProperty("ndkVersion").get()
+
 // ── Rust core, one cdylib per ABI ────────────────────────────────────────────
 // They land in jniLibs, which the APK packs under lib/<abi>/. JNA finds them
 // through `Native.register`, so no System.loadLibrary dance is needed.
@@ -13,11 +17,11 @@ val abiToRustTarget = mapOf(
     "x86" to "i686-linux-android",
 )
 
-val requestedAbis = providers.gradleProperty("androidAbis")
-    .getOrElse("arm64-v8a,x86_64")
+val requestedAbis = providers.gradleProperty("androidAbis").get()
     .split(',')
     .map(String::trim)
     .filter(String::isNotEmpty)
+    .also { abis -> check(abis.isNotEmpty()) { "androidAbis is empty in gradle.properties" } }
 
 val ndkDir = run {
     val explicit = System.getenv("ANDROID_NDK_HOME") ?: System.getenv("ANDROID_NDK_ROOT")
@@ -25,10 +29,8 @@ val ndkDir = run {
         File(explicit)
     } else {
         (System.getenv("ANDROID_HOME") ?: System.getenv("ANDROID_SDK_ROOT"))
-            ?.let { File(it, "ndk") }
-            ?.listFiles()
-            ?.filter { it.isDirectory }
-            ?.maxByOrNull { it.name }
+            ?.let { File(it, "ndk/$ndkVersion") }
+            ?.takeIf { it.isDirectory }
     }
 }
 
@@ -65,9 +67,14 @@ val cargoTasks = requestedAbis.map { abi ->
         // The NDK is only needed when this task runs, so a machine without it
         // can still build and test the desktop app.
         doFirst {
+            // Idempotent and cheap when the target is already installed; when
+            // rustup is absent, cargo reports the missing std itself.
+            runCatching {
+                ProcessBuilder("rustup", "target", "add", target).inheritIO().start().waitFor()
+            }
             val bin = ndkBinDir ?: error(
-                "Android NDK not found. Install it with `sdkmanager \"ndk;29.0.14206865\"` " +
-                    "or point ANDROID_NDK_HOME at it."
+                "Android NDK $ndkVersion not found. Install it with " +
+                    "`sdkmanager \"ndk;$ndkVersion\"` or point ANDROID_NDK_HOME at it."
             )
             val clang = File(bin, clangByTarget.getValue(target))
             check(clang.exists()) { "NDK clang missing: $clang" }
@@ -108,15 +115,20 @@ val copyAndroidRustLibs = tasks.register<Copy>("copyAndroidRustLibs") {
 }
 
 android {
-    namespace = "dev.yoann.githubtrend"
+    namespace = appNamespace
     compileSdk = libs.versions.androidCompileSdk.get().toInt()
 
     defaultConfig {
-        applicationId = "dev.yoann.githubtrend"
+        applicationId = appNamespace
         minSdk = libs.versions.androidMinSdk.get().toInt()
         targetSdk = libs.versions.androidTargetSdk.get().toInt()
-        versionCode = 1
-        versionName = "0.1.0"
+        // major*10000 + minor*100 + patch, overridable for CI builds.
+        versionCode = providers.gradleProperty("appVersionCode").map(String::toInt).getOrElse(
+            appVersion.split('.')
+                .map { it.takeWhile(Char::isDigit).toIntOrNull() ?: 0 }
+                .let { parts -> parts[0] * 10_000 + parts.getOrElse(1) { 0 } * 100 + parts.getOrElse(2) { 0 } }
+        )
+        versionName = appVersion
 
         ndk.abiFilters.addAll(requestedAbis)
     }

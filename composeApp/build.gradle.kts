@@ -8,6 +8,9 @@ plugins {
     alias(libs.plugins.composeCompiler)
 }
 
+val appNamespace = providers.gradleProperty("appNamespace").get()
+val appVersion = rootProject.extra["appVersion"] as String
+
 // ── Rust core ────────────────────────────────────────────────────────────────
 // The core is built by cargo, then its cdylib is copied where JNA can find it.
 val rustRoot = rootProject.layout.projectDirectory.dir("core")
@@ -57,7 +60,7 @@ val appResources = tasks.register<Sync>("appResources") {
 // ── Kotlin ───────────────────────────────────────────────────────────────────
 kotlin {
     androidLibrary {
-        namespace = "dev.yoann.githubtrend.shared"
+        namespace = "$appNamespace.shared"
         compileSdk = libs.versions.androidCompileSdk.get().toInt()
         minSdk = libs.versions.androidMinSdk.get().toInt()
         androidResources.enable = true
@@ -102,7 +105,7 @@ kotlin {
 
 compose.resources {
     publicResClass = false
-    packageOfResClass = "dev.yoann.githubtrend.resources"
+    packageOfResClass = "$appNamespace.resources"
     generateResClass = auto
 }
 
@@ -113,7 +116,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Deb, TargetFormat.Rpm, TargetFormat.Dmg, TargetFormat.Msi)
             packageName = "GithubTrend"
-            packageVersion = "0.1.0"
+            packageVersion = appVersion
             description = "GitHub trending repositories, native and fast"
             vendor = "YoannDev90"
             appResourcesRootDir.set(layout.buildDirectory.dir("appResources"))

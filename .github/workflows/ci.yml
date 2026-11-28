@@ -31,14 +31,17 @@ jobs:
       # Not android-actions/setup-android: it installs the legacy `tools`
       # package, which sdkmanager no longer resolves, and the action aborts.
       # The runner image already ships the SDK and ANDROID_HOME.
-      - name: Install SDK 37, build-tools and the NDK
+      - name: Install the Android SDK packages declared in gradle.properties
         run: |
+          set -eu
+          property() { sed -n "s/^$1=//p" gradle.properties; }
           sdkmanager=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
           yes | "$sdkmanager" --licenses > /dev/null || true
-          "$sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" "ndk;29.0.14206865"
+          IFS=',' read -ra packages <<< "$(property androidSdkPackages)"
+          "$sdkmanager" "${packages[@]}" "ndk;$(property ndkVersion)"
 
-      - name: Add the Rust Android targets
-        run: rustup target add aarch64-linux-android x86_64-linux-android
+      # The per-ABI cargo tasks run `rustup target add` themselves, so the ABI
+      # list only lives in gradle.properties.
 
       - uses: gradle/actions/setup-gradle@v4
 

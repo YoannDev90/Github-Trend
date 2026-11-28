@@ -10,6 +10,8 @@ set -euo pipefail
 
 REPO="${GH_TREND_REPO:-YoannDev90/Github-Trend}"
 API="https://api.github.com/repos/$REPO"
+# Mirrors appNamespace in gradle.properties; the APK is the only place
+# this script could read it from, and it has no aapt on hand.
 ANDROID_PACKAGE="dev.yoann.githubtrend"
 
 PROG=${0##*/}
