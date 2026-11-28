@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -44,13 +45,20 @@ import dev.yoann.githubtrend.resources.accent_label
 import dev.yoann.githubtrend.resources.close
 import dev.yoann.githubtrend.resources.edit_theme
 import dev.yoann.githubtrend.resources.preview_label
-import dev.yoann.githubtrend.resources.settings
+import dev.yoann.githubtrend.resources.appearance
 import dev.yoann.githubtrend.resources.theme_black
 import dev.yoann.githubtrend.resources.theme_dark
 import dev.yoann.githubtrend.resources.theme_light
 import dev.yoann.githubtrend.resources.theme_reset
 import dev.yoann.githubtrend.resources.theme_system
 import org.jetbrains.compose.resources.stringResource
+
+/** The selection follows the accent, not Material's fixed secondary container. */
+@Composable
+internal fun selectedChipColors() = FilterChipDefaults.filterChipColors(
+    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+)
 
 /** Eight accents that stay legible on every layer of every palette. */
 private val ACCENTS = listOf(
@@ -94,7 +102,7 @@ fun ThemeEditorDialog(
                 }
 
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    SectionTitle(stringResource(Res.string.settings))
+                    SectionTitle(stringResource(Res.string.appearance))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ModeChip(prefs, "system", stringResource(Res.string.theme_system), onTheme)
                         ModeChip(prefs, "light", stringResource(Res.string.theme_light), onTheme)
@@ -185,6 +193,7 @@ private fun ModeChip(
         selected = prefs.theme == mode,
         onClick = { onTheme(mode) },
         label = { Text(label, style = MaterialTheme.typography.labelSmall) },
+        colors = selectedChipColors(),
     )
 }
 
