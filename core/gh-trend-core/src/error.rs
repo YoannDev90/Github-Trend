@@ -18,6 +18,18 @@ pub enum CoreError {
 
     #[error("invalid configuration: {detail}")]
     Config { detail: String },
+
+    #[error("crypto error: {detail}")]
+    Crypto { detail: String },
+
+    #[error("GitHub API error: {detail}")]
+    GraphQl { detail: String },
+
+    #[error("GitHub sign-in failed: {detail}")]
+    Auth { detail: String },
+
+    #[error("not signed in")]
+    NotSignedIn,
 }
 
 impl CoreError {
