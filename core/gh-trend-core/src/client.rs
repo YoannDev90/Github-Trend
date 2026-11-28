@@ -5,6 +5,7 @@ use crate::actions::{self, RepoActionState};
 use crate::auth::{self, AuthSession, DeviceCode};
 use crate::config::Config;
 use crate::db::{CacheStats, CacheTable, Db};
+use crate::details::{self, RepoDetails};
 use crate::error::CoreError;
 use crate::http::Http;
 use crate::logging;
@@ -221,6 +222,25 @@ impl GhTrendCore {
         let removed = self.db.clear(table)?;
         tracing::info!(?table, removed, "cache cleared");
         Ok(removed)
+    }
+
+    /// Licence, topics and last-push age for one repository, cached an hour.
+    pub fn repo_details(
+        &self,
+        owner: String,
+        name: String,
+        force: bool,
+    ) -> Result<RepoDetails, CoreError> {
+        let token = auth::token(&self.db, &self.vault).ok();
+        details::fetch(
+            &self.db,
+            &self.http,
+            &self.config,
+            &owner,
+            &name,
+            token.as_deref(),
+            force,
+        )
     }
 
     pub fn preferences(&self) -> Result<Preferences, CoreError> {

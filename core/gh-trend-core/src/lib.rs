@@ -11,6 +11,7 @@ mod auth;
 mod client;
 mod config;
 mod db;
+mod details;
 mod error;
 mod http;
 mod logging;
@@ -22,6 +23,7 @@ mod vault;
 
 pub use client::{CoreInfo, GhTrendCore};
 pub use db::{CacheStats, CacheTable};
+pub use details::RepoDetails;
 pub use error::CoreError;
 pub use auth::{AuthSession, DeviceCode};
 pub use model::{Builder, LanguageColor, TrendingRepo};

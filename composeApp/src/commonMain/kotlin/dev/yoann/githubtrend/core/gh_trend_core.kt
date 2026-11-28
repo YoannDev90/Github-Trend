@@ -763,6 +763,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_repo_action_state(
     ): Int
+    external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_repo_details(
+    ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_restore_all_repos(
     ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_restore_repo(
@@ -831,6 +833,8 @@ internal object UniffiLib {
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_preferences(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_repo_action_state(`ptr`: Long,`owner`: RustBuffer.ByValue,`name`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_gh_trend_core_fn_method_ghtrendcore_repo_details(`ptr`: Long,`owner`: RustBuffer.ByValue,`name`: RustBuffer.ByValue,`force`: Byte,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_restore_all_repos(`ptr`: Long,uniffi_out_err: Pointer, 
     ): Long
@@ -1004,6 +1008,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_repo_action_state() and 0xFFFF) != 39294) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_repo_details() and 0xFFFF) != 44045) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_restore_all_repos() and 0xFFFF) != 4166) {
@@ -1490,6 +1497,11 @@ public interface GhTrendCoreInterface {
     
     fun `repoActionState`(`owner`: kotlin.String, `name`: kotlin.String): RepoActionState
     
+    /**
+     * Licence, topics and last-push age for one repository, cached an hour.
+     */
+    fun `repoDetails`(`owner`: kotlin.String, `name`: kotlin.String, `force`: kotlin.Boolean): RepoDetails
+    
     fun `restoreAllRepos`(): kotlin.ULong
     
     fun `restoreRepo`(`fullName`: kotlin.String)
@@ -1861,6 +1873,26 @@ open class GhTrendCore: Disposable, AutoCloseable, GhTrendCoreInterface
         
         FfiConverterString.lower(`owner`),
         FfiConverterString.lower(`name`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Licence, topics and last-push age for one repository, cached an hour.
+     */
+    @Throws(CoreException::class)override fun `repoDetails`(`owner`: kotlin.String, `name`: kotlin.String, `force`: kotlin.Boolean): RepoDetails {
+            return FfiConverterTypeRepoDetails.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.uniffi_gh_trend_core_fn_method_ghtrendcore_repo_details(
+        it,
+        
+        FfiConverterString.lower(`owner`),
+        FfiConverterString.lower(`name`),
+        FfiConverterBoolean.lower(`force`),_status)
 }
     }
     )
@@ -2413,6 +2445,77 @@ public object FfiConverterTypeRepoActionState: FfiConverterRustBuffer<RepoAction
     override fun write(value: RepoActionState, buf: ByteBuffer) {
             FfiConverterBoolean.write(value.`starred`, buf)
             FfiConverterBoolean.write(value.`watching`, buf)
+    }
+}
+
+
+
+/**
+ * The extra facts the trending feed does not carry, fetched per repository
+ * from the REST API and cached for an hour.
+ */
+data class RepoDetails (
+    val `fullName`: kotlin.String
+    , 
+    val `license`: kotlin.String?
+    , 
+    val `topics`: List<kotlin.String>
+    , 
+    /**
+     * Age of the last push, so the UI can say "updated 3 hours ago" without
+     * owning a clock of its own.
+     */
+    val `updatedSecondsAgo`: kotlin.ULong
+    , 
+    val `stars`: kotlin.ULong
+    , 
+    val `forks`: kotlin.ULong
+    , 
+    val `archived`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeRepoDetails: FfiConverterRustBuffer<RepoDetails> {
+    override fun read(buf: ByteBuffer): RepoDetails {
+        return RepoDetails(
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: RepoDetails) = (
+            FfiConverterString.allocationSize(value.`fullName`) +
+            FfiConverterOptionalString.allocationSize(value.`license`) +
+            FfiConverterSequenceString.allocationSize(value.`topics`) +
+            FfiConverterULong.allocationSize(value.`updatedSecondsAgo`) +
+            FfiConverterULong.allocationSize(value.`stars`) +
+            FfiConverterULong.allocationSize(value.`forks`) +
+            FfiConverterBoolean.allocationSize(value.`archived`)
+    )
+
+    override fun write(value: RepoDetails, buf: ByteBuffer) {
+            FfiConverterString.write(value.`fullName`, buf)
+            FfiConverterOptionalString.write(value.`license`, buf)
+            FfiConverterSequenceString.write(value.`topics`, buf)
+            FfiConverterULong.write(value.`updatedSecondsAgo`, buf)
+            FfiConverterULong.write(value.`stars`, buf)
+            FfiConverterULong.write(value.`forks`, buf)
+            FfiConverterBoolean.write(value.`archived`, buf)
     }
 }
 

@@ -255,6 +255,38 @@ impl Db {
         Ok(())
     }
 
+    pub fn repo_details_json(&self, owner: &str, name: &str) -> Result<Option<String>, CoreError> {
+        let conn = self.lock();
+        Ok(conn
+            .query_row(
+                "SELECT data_json FROM repository_details_cache
+                 WHERE owner = ?1 AND name = ?2 AND expires_at_utc > datetime('now')",
+                params![owner, name],
+                |row| row.get::<_, String>(0),
+            )
+            .optional()?)
+    }
+
+    pub fn put_repo_details(
+        &self,
+        owner: &str,
+        name: &str,
+        data_json: &str,
+        ttl_hours: u32,
+    ) -> Result<(), CoreError> {
+        let conn = self.lock();
+        conn.execute(
+            "INSERT INTO repository_details_cache (owner, name, data_json, cached_at_utc, expires_at_utc)
+             VALUES (?1, ?2, ?3, datetime('now'), datetime('now', ?4))
+             ON CONFLICT(owner, name) DO UPDATE SET
+                data_json = excluded.data_json,
+                cached_at_utc = excluded.cached_at_utc,
+                expires_at_utc = excluded.expires_at_utc",
+            params![owner, name, data_json, format!("+{ttl_hours} hours")],
+        )?;
+        Ok(())
+    }
+
     pub fn preferences_json(&self) -> Result<Option<String>, CoreError> {
         let conn = self.lock();
         Ok(conn
