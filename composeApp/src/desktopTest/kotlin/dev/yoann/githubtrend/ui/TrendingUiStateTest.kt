@@ -1,5 +1,6 @@
 package dev.yoann.githubtrend.ui
 
+import dev.yoann.githubtrend.core.TrendingRepo
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -13,11 +14,11 @@ class TrendingUiStateTest {
     }
 
     @Test
-    fun the_selected_language_and_the_catalogue_never_disappear() {
+    fun the_selected_languages_and_the_catalogue_never_disappear() {
         val state = TrendingUiState(
             feedLanguages = listOf("Rust", "Go"),
             catalog = listOf("C++", "Go", "Rust", "Zig"),
-            language = "Kotlin",
+            selectedLanguages = setOf("Kotlin"),
         )
 
         assertEquals(listOf("Rust", "Go", "Kotlin", "C++", "Zig"), state.languages)
@@ -28,9 +29,48 @@ class TrendingUiStateTest {
         val state = TrendingUiState(
             feedLanguages = listOf("Rust", "Go"),
             catalog = listOf("Zig"),
-            language = "Kotlin",
+            selectedLanguages = setOf("Kotlin"),
         )
 
         assertEquals(listOf("Kotlin", "Rust", "Go"), state.quickLanguages)
+    }
+
+    @Test
+    fun several_languages_are_narrowed_down_locally() {
+        val repos = listOf(
+            repo("Rust", "rust-lang/rust"),
+            repo("Go", "golang/go"),
+            repo("Zig", "ziglang/zig"),
+        )
+        val state = TrendingUiState(repos = repos, selectedLanguages = setOf("Rust", "Go"))
+
+        assertEquals(listOf("rust-lang/rust", "golang/go"), state.visibleRepos.map { it.fullName })
+        assertEquals(null, state.fetchLanguage ?: null)
+    }
+
+    @Test
+    fun a_single_language_is_fetched_from_the_server() {
+        val state = TrendingUiState(selectedLanguages = setOf("Rust"))
+        assertEquals("Rust", state.fetchLanguage)
+    }
+
+    private fun repo(language: String, fullName: String): TrendingRepo {
+        val parts = fullName.split("/")
+        val owner = parts[0]
+        val name = parts[1]
+        return TrendingRepo(
+            fullName = fullName,
+            owner = owner,
+            repoName = name,
+            repositoryUrl = "https://github.com/$fullName",
+            description = null,
+            language = language,
+            stars = 1u,
+            forks = 0u,
+            starsGained = 0u,
+            starsGainedLabel = null,
+            bannerUrl = null,
+            builders = emptyList(),
+        )
     }
 }

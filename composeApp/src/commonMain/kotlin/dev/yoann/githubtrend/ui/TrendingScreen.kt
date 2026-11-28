@@ -130,7 +130,8 @@ fun TrendingScreen(store: TrendingStore, account: AccountStore) {
                     modifier = Modifier.width(300.dp).fillMaxHeight(),
                     onQueryChange = store::setQuery,
                     onRangeChange = store::selectRange,
-                    onLanguageChange = store::selectLanguage,
+                    onToggleLanguage = store::toggleLanguage,
+                    onClearLanguages = store::clearLanguages,
                 )
                 Box(Modifier.width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
                 TrendingContent(
@@ -139,7 +140,8 @@ fun TrendingScreen(store: TrendingStore, account: AccountStore) {
                     onRefresh = { store.refresh(force = true) },
                     onQueryChange = store::setQuery,
                     onRangeChange = store::selectRange,
-                    onLanguageChange = store::selectLanguage,
+                    onToggleLanguage = store::toggleLanguage,
+                    onClearLanguages = store::clearLanguages,
                     account = account,
                     onDismiss = store::dismiss,
                     onRestoreHidden = store::restoreHidden,
@@ -155,7 +157,8 @@ fun TrendingScreen(store: TrendingStore, account: AccountStore) {
                     onRefresh = { store.refresh(force = true) },
                     onQueryChange = store::setQuery,
                     onRangeChange = store::selectRange,
-                    onLanguageChange = store::selectLanguage,
+                    onToggleLanguage = store::toggleLanguage,
+                    onClearLanguages = store::clearLanguages,
                     account = account,
                     onDismiss = store::dismiss,
                     onRestoreHidden = store::restoreHidden,
@@ -173,7 +176,8 @@ private fun FilterRail(
     modifier: Modifier,
     onQueryChange: (String) -> Unit,
     onRangeChange: (TimeRange) -> Unit,
-    onLanguageChange: (String?) -> Unit,
+    onToggleLanguage: (String) -> Unit,
+    onClearLanguages: () -> Unit,
 ) {
     Column(
         modifier.background(MaterialTheme.colorScheme.surface).padding(horizontal = 16.dp, vertical = 18.dp)
@@ -224,19 +228,19 @@ private fun FilterRail(
             item {
                 LanguageRow(
                     label = stringResource(Res.string.all_languages),
-                    selected = state.language == null,
+                    selected = state.selectedLanguages.isEmpty(),
                     count = state.repos.size,
                     accent = MaterialTheme.colorScheme.primary,
-                    onClick = { onLanguageChange(null) },
+                    onClick = onClearLanguages,
                 )
             }
             items(railLanguages, key = { it }) { language ->
                 LanguageRow(
                     label = language,
-                    selected = state.language == language,
+                    selected = language in state.selectedLanguages,
                     count = state.repos.count { it.language == language },
                     accent = parseHexColor(state.colors[language]) ?: MaterialTheme.colorScheme.primary,
-                    onClick = { onLanguageChange(language) },
+                    onClick = { onToggleLanguage(language) },
                 )
             }
         }
@@ -358,7 +362,8 @@ private fun TrendingContent(
     onRefresh: () -> Unit,
     onQueryChange: (String) -> Unit,
     onRangeChange: (TimeRange) -> Unit,
-    onLanguageChange: (String?) -> Unit,
+    onToggleLanguage: (String) -> Unit,
+    onClearLanguages: () -> Unit,
     account: AccountStore,
     onDismiss: (TrendingRepo) -> Unit,
     onRestoreHidden: () -> Unit,
@@ -452,14 +457,14 @@ private fun TrendingContent(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         FilterChip(
-                            selected = state.language == null,
-                            onClick = { onLanguageChange(null) },
+                            selected = state.selectedLanguages.isEmpty(),
+                            onClick = onClearLanguages,
                             label = { Text(stringResource(Res.string.all_languages)) },
                         )
                         state.quickLanguages.forEach { language ->
                             FilterChip(
-                                selected = state.language == language,
-                                onClick = { onLanguageChange(language) },
+                                selected = language in state.selectedLanguages,
+                                onClick = { onToggleLanguage(language) },
                                 label = { Text(language) },
                                 leadingIcon = {
                                     Box(

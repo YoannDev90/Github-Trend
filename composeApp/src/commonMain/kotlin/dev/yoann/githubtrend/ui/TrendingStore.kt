@@ -28,14 +28,15 @@ data class TrendingUiState(
     val catalog: List<String> = emptyList(),
     val feedLanguages: List<String> = emptyList(),
     val since: TimeRange = TimeRange.Daily,
-    val language: String? = null,
+    /** Empty means every language; more than one is filtered locally. */
+    val selectedLanguages: Set<String> = emptySet(),
     val query: String = "",
     val isLoading: Boolean = false,
     val source: DataSource? = null,
     val error: String? = null,
     /** Repositories the user hid, oldest first. */
     val dismissed: List<String> = emptyList(),
-    val prefs: Preferences = Preferences("system", false, 15u, true, "daily", null),
+    val prefs: Preferences = Preferences("system", false, 15u, true, "daily", emptyList()),
     val stats: CacheStats? = null,
 ) {
     /**
@@ -44,11 +45,17 @@ data class TrendingUiState(
      * from the filtered page would leave the selected language alone in the list.
      */
     val languages: List<String>
-        get() = (feedLanguages + listOfNotNull(language) + catalog).distinct()
+        get() = (feedLanguages + selectedLanguages.toList() + catalog).distinct()
 
-    /** Phones keep a short chip row: the feed plus the active choice. */
+    /** Phones keep a short chip row: the active choices plus the feed ones. */
     val quickLanguages: List<String>
-        get() = (listOfNotNull(language) + feedLanguages).distinct()
+        get() = (selectedLanguages.toList() + feedLanguages).distinct()
+
+    /**
+     * The feed is fetched per language. One choice goes to the server, several
+     * come back as the full feed and are narrowed down here.
+     */
+    val fetchLanguage: String? get() = selectedLanguages.singleOrNull()
 
     val hiddenCount: Int get() = dismissed.size
 
@@ -58,7 +65,7 @@ data class TrendingUiState(
             val needle = query.trim().lowercase()
 
             return repos.filter { repo ->
-                val languageMatches = language == null || repo.language == language
+                val languageMatches = selectedLanguages.isEmpty() || repo.language in selectedLanguages
                 val queryMatches = needle.isEmpty() ||
                     repo.fullName.lowercase().contains(needle) ||
                     repo.description?.lowercase()?.contains(needle) == true ||
@@ -115,12 +122,12 @@ class TrendingStore(
             try {
                 val result = gateway.trending(
                     since = snapshot.since.apiValue,
-                    language = snapshot.language,
+                    language = snapshot.fetchLanguage,
                     force = force,
                 )
                 state = state.copy(
                     repos = result.repos,
-                    feedLanguages = if (snapshot.language == null) {
+                    feedLanguages = if (snapshot.selectedLanguages.isEmpty()) {
                         orderLanguages(result.repos.map { it.language })
                     } else {
                         state.feedLanguages
@@ -151,10 +158,21 @@ class TrendingStore(
         refresh(force = false)
     }
 
-    fun selectLanguage(language: String?) {
-        if (language == state.language) return
-        rememberLanguage(language)
-        state = state.copy(language = language, repos = emptyList(), source = null)
+    fun toggleLanguage(language: String) {
+        val next = if (language in state.selectedLanguages) {
+            state.selectedLanguages - language
+        } else {
+            state.selectedLanguages + language
+        }
+        applyLanguages(next)
+    }
+
+    fun clearLanguages() = applyLanguages(emptySet())
+
+    private fun applyLanguages(next: Set<String>) {
+        if (next == state.selectedLanguages) return
+        rememberLanguages(next)
+        state = state.copy(selectedLanguages = next, repos = emptyList(), source = null)
         paintFromCache()
         refresh(force = false)
     }
@@ -206,8 +224,8 @@ class TrendingStore(
                 val period = TimeRange.entries.firstOrNull { it.apiValue == prefs.lastPeriod }
                 if (period != null && period != state.since) selectRange(period)
 
-                val language = prefs.lastLanguage
-                if (language != null && language != state.language) selectLanguage(language)
+                val remembered = prefs.lastLanguages.toSet()
+                if (remembered != state.selectedLanguages) applyLanguages(remembered)
             }
         }
     }
@@ -245,20 +263,24 @@ class TrendingStore(
         updatePrefs { it.copy(lastPeriod = range.apiValue) }
     }
 
-    private fun rememberLanguage(language: String?) {
-        if (!state.prefs.rememberPeriod || state.prefs.lastLanguage == language) return
-        updatePrefs { it.copy(lastLanguage = language) }
+    private fun rememberLanguages(languages: Set<String>) {
+        if (!state.prefs.rememberPeriod) return
+        val ordered = languages.toList()
+        if (state.prefs.lastLanguages == ordered) return
+        updatePrefs { it.copy(lastLanguages = ordered) }
     }
 
     private fun paintFromCache() {
         val snapshot = state
         scope.launch {
-            val cached = runCatching { gateway.cachedTrending(snapshot.since.apiValue, snapshot.language) }
+            val cached = runCatching { gateway.cachedTrending(snapshot.since.apiValue, snapshot.fetchLanguage) }
                 .getOrDefault(emptyList())
-            if (cached.isEmpty() || state.since != snapshot.since || state.language != snapshot.language) {
+            if (cached.isEmpty() || state.since != snapshot.since ||
+                state.selectedLanguages != snapshot.selectedLanguages
+            ) {
                 return@launch
             }
-            val seed = if (snapshot.language == null && state.feedLanguages.isEmpty()) {
+            val seed = if (snapshot.selectedLanguages.isEmpty() && state.feedLanguages.isEmpty()) {
                 orderLanguages(cached.map { it.language })
             } else {
                 state.feedLanguages
