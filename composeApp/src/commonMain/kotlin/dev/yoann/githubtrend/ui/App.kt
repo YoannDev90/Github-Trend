@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,34 +29,52 @@ import dev.yoann.githubtrend.data.CoreGateway
 import dev.yoann.githubtrend.resources.Res
 import dev.yoann.githubtrend.resources.boot_failed
 import dev.yoann.githubtrend.resources.error_title
+import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun App() {
-    GithubTrendTheme {
-        val context = LocalPlatformContext.current
-        LaunchedEffect(Unit) {
-            SingletonImageLoader.setSafe {
-                ImageLoader.Builder(context)
-                    .components { add(KtorNetworkFetcherFactory()) }
-                    .crossfade(true)
-                    .build()
-            }
+    val context = LocalPlatformContext.current
+    LaunchedEffect(Unit) {
+        SingletonImageLoader.setSafe {
+            ImageLoader.Builder(context)
+                .components { add(KtorNetworkFetcherFactory()) }
+                .crossfade(true)
+                .build()
         }
+    }
 
-        val boot = remember { runCatching { CoreGateway() } }
+    val boot = remember { runCatching { CoreGateway() } }
+    val gateway = boot.getOrNull()
+    val scope = rememberCoroutineScope()
+    val store = remember(gateway) { gateway?.let { TrendingStore(it, scope) } }
+    val account = remember(gateway) { gateway?.let { AccountStore(it, scope) } }
 
-        if (boot.isSuccess) {
-            val gateway = boot.getOrThrow()
-            val scope = rememberCoroutineScope()
-            val store = remember(gateway) { TrendingStore(gateway, scope) }
-            val account = remember(gateway) { AccountStore(gateway, scope) }
+    val theme = store?.state?.prefs?.theme ?: "system"
+    val systemDark = isSystemInDarkTheme()
 
+    GithubTrendTheme(
+        darkTheme = when (theme) {
+            "dark" -> true
+            "light" -> false
+            else -> systemDark
+        },
+    ) {
+        if (gateway != null && store != null && account != null) {
             LaunchedEffect(store, account) {
                 store.start()
                 account.start()
             }
             DisposableEffect(gateway) { onDispose { gateway.close() } }
+
+            val prefs = store.state.prefs
+            LaunchedEffect(prefs.autoRefresh, prefs.autoRefreshMinutes) {
+                if (!prefs.autoRefresh) return@LaunchedEffect
+                while (true) {
+                    delay(prefs.autoRefreshMinutes.toLong() * 60_000L)
+                    store.refresh(force = true)
+                }
+            }
 
             TrendingScreen(store, account)
         } else {

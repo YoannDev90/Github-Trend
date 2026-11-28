@@ -172,3 +172,27 @@ fun GlyphClose(tint: Color, modifier: Modifier = Modifier.size(16.dp)) {
         )
     }
 }
+
+@Composable
+fun GlyphGear(tint: Color, modifier: Modifier = Modifier.size(16.dp)) {
+    Canvas(modifier) {
+        val stroke = size.minDimension * 0.1f
+        val center = Offset(size.width / 2f, size.height / 2f)
+        val inner = size.minDimension * 0.24f
+        val outer = size.minDimension * 0.42f
+
+        drawCircle(tint, inner, center, style = Stroke(stroke))
+        repeat(8) { index ->
+            val angle = (2.0 * 3.14159265 / 8.0) * index
+            val dx = kotlin.math.cos(angle).toFloat()
+            val dy = kotlin.math.sin(angle).toFloat()
+            drawLine(
+                tint,
+                start = Offset(center.x + dx * inner * 0.9f, center.y + dy * inner * 0.9f),
+                end = Offset(center.x + dx * outer, center.y + dy * outer),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round,
+            )
+        }
+    }
+}

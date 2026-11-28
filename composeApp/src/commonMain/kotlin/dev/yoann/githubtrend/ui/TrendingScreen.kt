@@ -41,6 +41,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -91,12 +95,29 @@ private val CardShape = RoundedCornerShape(14.dp)
 @Composable
 fun TrendingScreen(store: TrendingStore, account: AccountStore) {
     val state = store.state
+    var showSettings by remember { mutableStateOf(false) }
     val accountState = account.state
 
     LaunchedEffect(accountState.signedIn, state.repos) {
         account.seedActions(state.repos)
     }
     DeviceCodeDialog(accountState, onCancel = account::cancelSignIn)
+
+    if (showSettings) {
+        SettingsDialog(
+            prefs = state.prefs,
+            stats = state.stats,
+            appVersion = store.appVersion,
+            onTheme = { theme -> store.updatePrefs { it.copy(theme = theme) } },
+            onAutoRefresh = { enabled -> store.updatePrefs { it.copy(autoRefresh = enabled) } },
+            onAutoRefreshMinutes = { minutes ->
+                store.updatePrefs { it.copy(autoRefreshMinutes = minutes.toUInt()) }
+            },
+            onRememberPeriod = { enabled -> store.updatePrefs { it.copy(rememberPeriod = enabled) } },
+            onClearCache = store::clearCache,
+            onClose = { showSettings = false },
+        )
+    }
 
     BoxWithConstraints(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
@@ -122,6 +143,7 @@ fun TrendingScreen(store: TrendingStore, account: AccountStore) {
                     account = account,
                     onDismiss = store::dismiss,
                     onRestoreHidden = store::restoreHidden,
+                    onOpenSettings = { store.refreshStats(); showSettings = true },
                     compact = false,
                 )
             }
@@ -137,6 +159,7 @@ fun TrendingScreen(store: TrendingStore, account: AccountStore) {
                     account = account,
                     onDismiss = store::dismiss,
                     onRestoreHidden = store::restoreHidden,
+                    onOpenSettings = { store.refreshStats(); showSettings = true },
                     compact = true,
                 )
             }
@@ -339,6 +362,7 @@ private fun TrendingContent(
     account: AccountStore,
     onDismiss: (TrendingRepo) -> Unit,
     onRestoreHidden: () -> Unit,
+    onOpenSettings: () -> Unit,
     compact: Boolean,
 ) {
     val visible = state.visibleRepos
@@ -399,6 +423,10 @@ private fun TrendingContent(
                 )
                 Spacer(Modifier.width(8.dp))
                 RefreshButton(busy = state.isLoading, onClick = onRefresh)
+                Spacer(Modifier.width(4.dp))
+                ActionToggle(active = false, enabled = true, onClick = onOpenSettings) { tint, modifier ->
+                    GlyphGear(tint, modifier)
+                }
             }
 
             if (compact) {

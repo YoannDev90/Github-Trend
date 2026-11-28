@@ -6,6 +6,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.yoann.githubtrend.core.CoreException
 import dev.yoann.githubtrend.core.DataSource
+import dev.yoann.githubtrend.core.CacheStats
+import dev.yoann.githubtrend.core.CacheTable
+import dev.yoann.githubtrend.core.Preferences
 import dev.yoann.githubtrend.core.TrendingRepo
 import dev.yoann.githubtrend.data.CoreGateway
 import kotlinx.coroutines.CoroutineScope
@@ -32,6 +35,8 @@ data class TrendingUiState(
     val error: String? = null,
     /** Repositories the user hid, oldest first. */
     val dismissed: List<String> = emptyList(),
+    val prefs: Preferences = Preferences("system", false, 15u, true, "daily", null),
+    val stats: CacheStats? = null,
 ) {
     /**
      * Feed languages first (most represented first), then the whole catalogue.
@@ -85,12 +90,15 @@ class TrendingStore(
     var state by mutableStateOf(TrendingUiState())
         private set
 
+    val appVersion: String = gateway.info.version
+
     private var loadJob: Job? = null
     private var started = false
 
     fun start() {
         if (started) return
         started = true
+        loadPreferences()
         loadColors()
         loadCatalogue()
         loadDismissed()
@@ -137,6 +145,7 @@ class TrendingStore(
 
     fun selectRange(range: TimeRange) {
         if (range == state.since) return
+        rememberPeriod(range)
         state = state.copy(since = range, repos = emptyList(), source = null)
         paintFromCache()
         refresh(force = false)
@@ -144,6 +153,7 @@ class TrendingStore(
 
     fun selectLanguage(language: String?) {
         if (language == state.language) return
+        rememberLanguage(language)
         state = state.copy(language = language, repos = emptyList(), source = null)
         paintFromCache()
         refresh(force = false)
@@ -183,6 +193,61 @@ class TrendingStore(
                 if (slugs.isNotEmpty()) state = state.copy(dismissed = slugs)
             }
         }
+    }
+
+    // ── Preferences ────────────────────────────────────────────────────────
+
+    fun loadPreferences() {
+        scope.launch {
+            runCatching { gateway.preferences() }.onSuccess { prefs ->
+                state = state.copy(prefs = prefs)
+                if (!prefs.rememberPeriod) return@onSuccess
+
+                val period = TimeRange.entries.firstOrNull { it.apiValue == prefs.lastPeriod }
+                if (period != null && period != state.since) selectRange(period)
+
+                val language = prefs.lastLanguage
+                if (language != null && language != state.language) selectLanguage(language)
+            }
+        }
+    }
+
+    fun updatePrefs(transform: (Preferences) -> Preferences) {
+        val next = transform(state.prefs)
+        if (next == state.prefs) return
+        state = state.copy(prefs = next)
+        scope.launch {
+            runCatching { gateway.savePreferences(next) }.onSuccess { saved ->
+                state = state.copy(prefs = saved)
+            }
+        }
+    }
+
+    fun refreshStats() {
+        scope.launch {
+            runCatching { gateway.cacheStats() }.onSuccess { stats -> state = state.copy(stats = stats) }
+        }
+    }
+
+    fun clearCache(table: CacheTable) {
+        scope.launch {
+            runCatching { gateway.clearCache(table) }
+            refreshStats()
+            if (table == CacheTable.TRENDING || table == CacheTable.COLORS) {
+                paintFromCache()
+                refresh(force = true)
+            }
+        }
+    }
+
+    private fun rememberPeriod(range: TimeRange) {
+        if (!state.prefs.rememberPeriod || state.prefs.lastPeriod == range.apiValue) return
+        updatePrefs { it.copy(lastPeriod = range.apiValue) }
+    }
+
+    private fun rememberLanguage(language: String?) {
+        if (!state.prefs.rememberPeriod || state.prefs.lastLanguage == language) return
+        updatePrefs { it.copy(lastLanguage = language) }
     }
 
     private fun paintFromCache() {

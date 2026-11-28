@@ -38,4 +38,23 @@
     <string name="dismiss">Masquer</string>
     <string name="restore">Réafficher</string>
     <string name="hidden_count">%1$d masqué(s)</string>
+    <string name="settings">Réglages</string>
+    <string name="close">Fermer</string>
+    <string name="appearance">Apparence</string>
+    <string name="theme_system">Système</string>
+    <string name="theme_dark">Sombre</string>
+    <string name="theme_light">Clair</string>
+    <string name="auto_refresh">Actualiser automatiquement</string>
+    <string name="remember_period">Retenir la période</string>
+    <string name="remember_period_hint">Rouvrir sur la dernière période et le dernier langage.</string>
+    <string name="cache">Cache</string>
+    <string name="cache_trending">Flux trending</string>
+    <string name="cache_colors">Couleurs des langages</string>
+    <string name="cache_details">Détails des dépôts</string>
+    <string name="cache_images">Images</string>
+    <string name="cache_entries">%1$d entrées</string>
+    <string name="cache_size">Base : %1$s</string>
+    <string name="clear">Vider</string>
+    <string name="about">À propos</string>
+    <string name="version">Version %1$s</string>
 </resources>

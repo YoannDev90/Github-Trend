@@ -2,10 +2,12 @@ package dev.yoann.githubtrend.data
 
 import dev.yoann.githubtrend.core.AuthSession
 import dev.yoann.githubtrend.core.CacheStats
+import dev.yoann.githubtrend.core.CacheTable
 import dev.yoann.githubtrend.core.DeviceCode
 import dev.yoann.githubtrend.core.RepoActionState
 import dev.yoann.githubtrend.core.GhTrendCore
 import dev.yoann.githubtrend.core.LanguageColor
+import dev.yoann.githubtrend.core.Preferences
 import dev.yoann.githubtrend.core.TrendingRepo
 import dev.yoann.githubtrend.core.TrendingResult
 import kotlinx.coroutines.withContext
@@ -42,6 +44,16 @@ class CoreGateway(dataDir: String = appDataDirectory()) : AutoCloseable {
         withContext(ioDispatcher) { core.languages(force) }
 
     suspend fun cacheStats(): CacheStats = withContext(ioDispatcher) { core.cacheStats() }
+
+    suspend fun clearCache(table: CacheTable): Long =
+        withContext(ioDispatcher) { core.clearCache(table).toLong() }
+
+    // ── Preferences ────────────────────────────────────────────────────────
+
+    suspend fun preferences(): Preferences = withContext(ioDispatcher) { core.preferences() }
+
+    suspend fun savePreferences(preferences: Preferences): Preferences =
+        withContext(ioDispatcher) { core.savePreferences(preferences) }
 
     // ── GitHub account ─────────────────────────────────────────────────────
 
