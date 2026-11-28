@@ -69,13 +69,20 @@ jobs:
           Xvfb :99 -screen 0 1440x960x24 >/dev/null 2>&1 &
           sleep 2
           export DISPLAY=:99 XDG_DATA_HOME=/tmp/shot
-          mkdir -p /tmp/shot
+          mkdir -p /tmp/shot screenshot
           ./composeApp/build/compose/binaries/main/app/GithubTrend/bin/GithubTrend >/tmp/app.log 2>&1 &
           app=$!
           sleep 25
-          import -window root dist/ui.png || true
+          import -window root screenshot/ui.png || true
           kill $app 2>/dev/null || true
-          ls -l dist/ui.png || tail -30 /tmp/app.log
+          ls -l screenshot/ui.png || tail -30 /tmp/app.log
+
+      # Kept out of dist/ so the screenshot never ships as a release asset.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ui-screenshot
+          path: screenshot/ui.png
+          if-no-files-found: warn
 
       - uses: actions/upload-artifact@v4
         with:
