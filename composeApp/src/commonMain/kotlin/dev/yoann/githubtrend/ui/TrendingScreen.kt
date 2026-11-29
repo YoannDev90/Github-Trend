@@ -166,6 +166,7 @@ fun TrendingScreen(store: TrendingStore, account: AccountStore, startAt: StartSc
             watched = accountState.isWatched(sheetRepo.fullName),
             pending = accountState.isPending(sheetRepo.fullName),
             showBanner = state.prefs.showBanners,
+            showTopics = state.prefs.showTopics,
             onToggleStar = { account.toggleStar(sheetRepo, state.prefs.confirmUnstar) },
             onToggleWatch = { account.toggleWatch(sheetRepo, state.prefs.confirmUnwatch) },
             onOpenLists = { listRepo = sheetRepo },
@@ -879,7 +880,7 @@ private fun RepoCard(
                     )
                 }
 
-                if (!dense && !facts?.topics.isNullOrEmpty()) {
+                if (prefs.showTopics && !dense && !facts?.topics.isNullOrEmpty()) {
                     Spacer(Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         facts.topics.take(if (compact) 2 else 4).forEach { topic ->

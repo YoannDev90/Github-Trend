@@ -52,6 +52,7 @@ data class TrendingUiState(
         showAvatars = true,
         showLanguageMix = true,
         showBanners = true,
+        showTopics = true,
         confirmUnstar = true,
         confirmUnwatch = true,
         enrichmentLimit = 20u,

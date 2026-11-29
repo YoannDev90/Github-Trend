@@ -511,6 +511,7 @@ fn changed_fields(previous: &Preferences, next: &Preferences) -> String {
     note("density", previous.density != next.density);
     note("showAvatars", previous.show_avatars != next.show_avatars);
     note("showLanguageMix", previous.show_language_mix != next.show_language_mix);
+    note("showTopics", previous.show_topics != next.show_topics);
     note("enrichmentLimit", previous.enrichment_limit != next.enrichment_limit);
     note("autoRefresh", previous.auto_refresh != next.auto_refresh);
     note("autoRefreshMinutes", previous.auto_refresh_minutes != next.auto_refresh_minutes);

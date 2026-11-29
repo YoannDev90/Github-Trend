@@ -158,6 +158,8 @@
     <string name="log_resume">Resume</string>
     <string name="show_banners">OpenGraph banners</string>
     <string name="show_banners_hint">Show the repository card at the top of the detail.</string>
+    <string name="show_topics">Topics</string>
+    <string name="show_topics_hint">Show the topic chips on the feed cards and the detail.</string>
     <string name="confirm_unstar">Ask before removing a star</string>
     <string name="confirm_unwatch">Ask before stopping a watch</string>
     <string name="confirm_unstar_title">Remove the star?</string>

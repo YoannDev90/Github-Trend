@@ -72,6 +72,8 @@ import dev.yoann.githubtrend.resources.confirm_unstar
 import dev.yoann.githubtrend.resources.confirm_unwatch
 import dev.yoann.githubtrend.resources.show_banners
 import dev.yoann.githubtrend.resources.show_banners_hint
+import dev.yoann.githubtrend.resources.show_topics
+import dev.yoann.githubtrend.resources.show_topics_hint
 import dev.yoann.githubtrend.resources.data_dir
 import dev.yoann.githubtrend.resources.database_label
 import dev.yoann.githubtrend.resources.density
@@ -369,6 +371,12 @@ private fun FeedBody(prefs: Preferences, onChange: (Preferences) -> Unit) {
         hint = stringResource(Res.string.show_banners_hint),
         checked = prefs.showBanners,
         onChange = { onChange(prefs.copy(showBanners = it)) },
+    )
+    SwitchRow(
+        label = stringResource(Res.string.show_topics),
+        hint = stringResource(Res.string.show_topics_hint),
+        checked = prefs.showTopics,
+        onChange = { onChange(prefs.copy(showTopics = it)) },
     )
     SwitchRow(
         label = stringResource(Res.string.confirm_unstar),

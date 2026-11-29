@@ -158,6 +158,8 @@
     <string name="log_resume">Reprendre</string>
     <string name="show_banners">Bannières OpenGraph</string>
     <string name="show_banners_hint">Affiche la carte du dépôt en haut du détail.</string>
+    <string name="show_topics">Topics</string>
+    <string name="show_topics_hint">Affiche les étiquettes de topics dans la liste et le détail.</string>
     <string name="confirm_unstar">Demander avant de retirer une étoile</string>
     <string name="confirm_unwatch">Demander avant d'arrêter de suivre</string>
     <string name="confirm_unstar_title">Retirer l'étoile ?</string>

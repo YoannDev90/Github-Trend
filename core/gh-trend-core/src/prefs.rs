@@ -37,6 +37,8 @@ pub struct Preferences {
     pub show_language_mix: bool,
     /// OpenGraph banner on the detail sheet.
     pub show_banners: bool,
+    /// Topic chips on the feed cards and the detail sheet.
+    pub show_topics: bool,
     /// How many rows get the batched GraphQL enrichment; 0 disables it.
     pub enrichment_limit: u32,
 
@@ -72,6 +74,7 @@ impl Default for Preferences {
             show_avatars: true,
             show_language_mix: true,
             show_banners: true,
+            show_topics: true,
             confirm_unstar: true,
             confirm_unwatch: true,
             enrichment_limit: 20,
@@ -350,6 +353,7 @@ mod tests {
         assert_eq!(loaded.density, "comfortable");
         assert_eq!(loaded.log_level, "info");
         assert_eq!(loaded.enrichment_limit, 20);
+        assert!(loaded.show_topics, "topics stay on for a row that predates the switch");
     }
 
     #[test]
@@ -360,6 +364,7 @@ mod tests {
             accent: Some("#4C9AFF".to_string()),
             last_languages: vec!["Rust".to_string(), "Go".to_string()],
             show_banners: false,
+            show_topics: false,
             confirm_unstar: false,
             ..Preferences::default()
         };

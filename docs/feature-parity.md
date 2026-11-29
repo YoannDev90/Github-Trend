@@ -5,7 +5,7 @@ README.
 
 | | Ancien | Nouveau |
 |---|---|---|
-| Référence | `origin/main` @ `229ea88` | branche `feat/rust-core-compose-multiplatform` @ `b2d0bfa` |
+| Référence | `origin/main` @ `229ea88` | branche `feat/rust-core-compose-multiplatform` @ `33c2e6f` |
 | UI | C# / .NET 8 + Avalonia 11, MVVM | Kotlin / Compose Multiplatform |
 | Cœur | C# dans le projet `Github-Trend.Core` | Rust (`core/gh-trend-core`) exposé par UniFFI 0.33 |
 | Volume | ~11 200 lignes `.cs` + `.axaml` | ~19 100 lignes Rust, ~9 000 lignes Kotlin (dont 3 672 de bindings générés) |
@@ -47,7 +47,7 @@ Légende : ✅ parité · ⭐ mieux qu'avant · ⚠️ partiel ou différent · 
 |---|---|---|---|
 | Bannière OpenGraph | oui, avec réglage on/off | oui, en tête de la fiche, avec le même réglage | ✅ |
 | Description | oui | oui | ✅ |
-| Topics | oui, avec réglage on/off | oui, toujours affichés (pas de réglage) | ⚠️ |
+| Topics | oui, avec réglage on/off | oui, avec réglage on/off | ✅ |
 | Langage + couleur | oui | oui | ✅ |
 | Licence | oui | oui | ✅ |
 | Étoiles / forks | oui | oui | ✅ |
@@ -112,7 +112,7 @@ Légende : ✅ parité · ⭐ mieux qu'avant · ⚠️ partiel ou différent · 
 | Éditeur de thème | ❌ | oui, avec aperçu et réinitialisation | ⭐ |
 | Langue de l'interface | EN / FR (`resx`) | EN / FR (`composeResources`) | ✅ |
 | Afficher les bannières | oui | oui | ✅ |
-| Afficher les topics | oui | ❌ | ❌ |
+| Afficher les topics | oui | oui, avec réglage | ✅ |
 | Afficher les avatars | ❌ | oui | ⭐ |
 | Afficher le mix de langages | ❌ | oui | ⭐ |
 | Période par défaut | page dédiée avec statistiques | « Se souvenir de la période » : rouverte sur le dernier choix, sans statistiques | ⚠️ |
@@ -144,7 +144,7 @@ Légende : ✅ parité · ⭐ mieux qu'avant · ⚠️ partiel ou différent · 
 | Supprimer le journal courant / tous | oui | « Vider ce fichier » / « Vider tous les fichiers », avec confirmation ; le fichier courant est tronqué pour que l'écriture continue | ✅ |
 | Recharger | oui | automatique (sondage 3 s) | ✅ |
 | Chemin du fichier affiché | oui | oui | ✅ |
-| Raccourcis clavier | Ctrl+F, Ctrl+R, Échap, Ctrl+C | Ctrl+F (recherche), Ctrl+R (rafraîchir), Échap (fermer / vider la recherche) | ⚠️ |
+| Raccourcis clavier | Ctrl+F, Ctrl+R, Échap, Ctrl+C | Ctrl+F (recherche), Ctrl+R (rafraîchir), Ctrl+C (copier tout), Échap (fermer / vider la recherche) | ✅ |
 
 ## 10. Sauvegarde et à propos
 
@@ -194,10 +194,7 @@ Légende : ✅ parité · ⭐ mieux qu'avant · ⚠️ partiel ou différent · 
    de Coil ou retirer la ligne.
 3. **Nombre total de contributeurs** — la donnée est dans la réponse GraphQL,
    seul l'affichage manque.
-4. **Réglage « afficher les topics »** — les topics sont toujours affichés ; il
-   manque le booléen de préférence.
-5. **Ctrl+C dans le journal** — le bouton « Copier » existe, pas le raccourci.
-6. **Empaquetage** : RPM et AppImage d'abord (déjà couverts par `jpackage`),
+4. **Empaquetage** : RPM et AppImage d'abord (déjà couverts par `jpackage`),
    Windows ensuite.
 
 ## 14. Ce que le nouveau client apporte

@@ -114,6 +114,7 @@ fun RepoSheet(
     watched: Boolean,
     pending: Boolean,
     showBanner: Boolean,
+    showTopics: Boolean,
     onToggleStar: () -> Unit,
     onToggleWatch: () -> Unit,
     onOpenLists: () -> Unit,
@@ -162,7 +163,7 @@ fun RepoSheet(
                             SheetHeader(repo, facts, colors)
                             facts?.let {
                                 SheetCodeMix(it, colors, columns = 2)
-                                SheetTopics(it)
+                                if (showTopics) SheetTopics(it)
                             }
                         }
                         Column(Modifier.weight(1f)) {
@@ -187,7 +188,7 @@ fun RepoSheet(
                     facts?.let {
                         SheetCodeMix(it, colors, columns = 1)
                         SheetFacts(it)
-                        SheetTopics(it)
+                        if (showTopics) SheetTopics(it)
                     } ?: SheetFacts(null)
                     Spacer(Modifier.height(22.dp))
                     actions()

@@ -2917,6 +2917,11 @@ data class Preferences (
     val `showBanners`: kotlin.Boolean
     , 
     /**
+     * Topic chips on the feed cards and the detail sheet.
+     */
+    val `showTopics`: kotlin.Boolean
+    , 
+    /**
      * How many rows get the batched GraphQL enrichment; 0 disables it.
      */
     val `enrichmentLimit`: kotlin.UInt
@@ -2967,6 +2972,7 @@ public object FfiConverterTypePreferences: FfiConverterRustBuffer<Preferences> {
             FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
             FfiConverterUInt.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
@@ -2990,6 +2996,7 @@ public object FfiConverterTypePreferences: FfiConverterRustBuffer<Preferences> {
             FfiConverterBoolean.allocationSize(value.`showAvatars`) +
             FfiConverterBoolean.allocationSize(value.`showLanguageMix`) +
             FfiConverterBoolean.allocationSize(value.`showBanners`) +
+            FfiConverterBoolean.allocationSize(value.`showTopics`) +
             FfiConverterUInt.allocationSize(value.`enrichmentLimit`) +
             FfiConverterBoolean.allocationSize(value.`confirmUnstar`) +
             FfiConverterBoolean.allocationSize(value.`confirmUnwatch`) +
@@ -3012,6 +3019,7 @@ public object FfiConverterTypePreferences: FfiConverterRustBuffer<Preferences> {
             FfiConverterBoolean.write(value.`showAvatars`, buf)
             FfiConverterBoolean.write(value.`showLanguageMix`, buf)
             FfiConverterBoolean.write(value.`showBanners`, buf)
+            FfiConverterBoolean.write(value.`showTopics`, buf)
             FfiConverterUInt.write(value.`enrichmentLimit`, buf)
             FfiConverterBoolean.write(value.`confirmUnstar`, buf)
             FfiConverterBoolean.write(value.`confirmUnwatch`, buf)
