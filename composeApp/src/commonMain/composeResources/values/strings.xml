@@ -19,7 +19,10 @@
     <string name="error_title">Could not load trending</string>
     <string name="retry">Retry</string>
     <string name="open">Open</string>
-    <string name="repo_count">%1$d repositories</string>
+    <plurals name="repo_count">
+        <item quantity="one">%1$d repository</item>
+        <item quantity="other">%1$d repositories</item>
+    </plurals>
     <string name="no_results">No repository matches this search.</string>
     <string name="boot_failed">The native core could not start. Check the database folder and the bundled library.</string>
     <string name="sign_in">Sign in</string>
@@ -37,7 +40,10 @@
     <string name="signed_in_as">Signed in as %1$s</string>
     <string name="dismiss">Hide</string>
     <string name="restore">Show again</string>
-    <string name="hidden_count">%1$d hidden</string>
+    <plurals name="hidden_count">
+        <item quantity="one">%1$d hidden</item>
+        <item quantity="other">%1$d hidden</item>
+    </plurals>
     <string name="hidden_title">Hidden repositories</string>
     <string name="hidden_hint">They stay out of the feed until you show them again.</string>
     <string name="hidden_empty">No hidden repository.</string>

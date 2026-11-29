@@ -19,7 +19,10 @@
     <string name="error_title">Impossible de charger les tendances</string>
     <string name="retry">Réessayer</string>
     <string name="open">Ouvrir</string>
-    <string name="repo_count">%1$d dépôts</string>
+    <plurals name="repo_count">
+        <item quantity="one">%1$d dépôt</item>
+        <item quantity="other">%1$d dépôts</item>
+    </plurals>
     <string name="no_results">Aucun dépôt ne correspond à cette recherche.</string>
     <string name="boot_failed">Le noyau natif n\'a pas pu démarrer. Vérifiez le dossier de base de données et la bibliothèque embarquée.</string>
     <string name="sign_in">Se connecter</string>
@@ -37,7 +40,10 @@
     <string name="signed_in_as">Connecté en tant que %1$s</string>
     <string name="dismiss">Masquer</string>
     <string name="restore">Réafficher</string>
-    <string name="hidden_count">%1$d masqué(s)</string>
+    <plurals name="hidden_count">
+        <item quantity="one">%1$d masqué</item>
+        <item quantity="other">%1$d masqués</item>
+    </plurals>
     <string name="hidden_title">Dépôts masqués</string>
     <string name="hidden_hint">Ils restent hors du flux jusqu'à ce que vous les réaffichiez.</string>
     <string name="hidden_empty">Aucun dépôt masqué.</string>

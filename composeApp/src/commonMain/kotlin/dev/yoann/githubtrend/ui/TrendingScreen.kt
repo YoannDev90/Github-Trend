@@ -104,6 +104,7 @@ import dev.yoann.githubtrend.resources.updated_weeks
 import dev.yoann.githubtrend.resources.updated_years
 import dev.yoann.githubtrend.resources.updated_yesterday
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 private val CardShape = RoundedCornerShape(14.dp)
@@ -497,7 +498,7 @@ private fun SourceFooter(state: TrendingUiState) {
             SourceBadge(state.source)
             Spacer(Modifier.weight(1f))
             Text(
-                stringResource(Res.string.repo_count, state.repos.size),
+                pluralStringResource(Res.plurals.repo_count, state.repos.size, state.repos.size),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -562,7 +563,7 @@ private fun TrendingContent(
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            stringResource(Res.string.repo_count, visible.size),
+                            pluralStringResource(Res.plurals.repo_count, visible.size, visible.size),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -573,7 +574,7 @@ private fun TrendingContent(
                                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
                             ) {
                                 Text(
-                                    stringResource(Res.string.hidden_count, state.hiddenCount),
+                                    pluralStringResource(Res.plurals.hidden_count, state.hiddenCount, state.hiddenCount),
                                     style = MaterialTheme.typography.labelSmall,
                                 )
                             }
