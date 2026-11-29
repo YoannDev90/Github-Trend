@@ -753,7 +753,11 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_dismissed_repos(
     ): Int
+    external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_export_preferences(
+    ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_fetch_trending(
+    ): Int
+    external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_import_preferences(
     ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_info(
     ): Int
@@ -838,7 +842,11 @@ internal object UniffiLib {
     ): Unit
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_dismissed_repos(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_gh_trend_core_fn_method_ghtrendcore_export_preferences(`ptr`: Long,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_fetch_trending(`ptr`: Long,`since`: RustBuffer.ByValue,`language`: RustBuffer.ByValue,`force`: Byte,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_gh_trend_core_fn_method_ghtrendcore_import_preferences(`ptr`: Long,`json`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_info(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -1023,7 +1031,13 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_dismissed_repos() and 0xFFFF) != 17743) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_export_preferences() and 0xFFFF) != 39512) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_fetch_trending() and 0xFFFF) != 36830) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_import_preferences() and 0xFFFF) != 62266) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_info() and 0xFFFF) != 47033) {
@@ -1553,10 +1567,20 @@ public interface GhTrendCoreInterface {
     fun `dismissedRepos`(): List<kotlin.String>
     
     /**
+     * Settings as a JSON document the user can keep or move to another machine.
+     */
+    fun `exportPreferences`(): kotlin.String
+    
+    /**
      * Fetches trending repositories. With `force = false` a fresh cache wins;
      * on network failure an expired cache is served instead of an error.
      */
     fun `fetchTrending`(`since`: kotlin.String?, `language`: kotlin.String?, `force`: kotlin.Boolean): TrendingResult
+    
+    /**
+     * Restores settings from an exported document and answers what was stored.
+     */
+    fun `importPreferences`(`json`: kotlin.String): Preferences
     
     fun `info`(): CoreInfo
     
@@ -1915,6 +1939,23 @@ open class GhTrendCore: Disposable, AutoCloseable, GhTrendCoreInterface
 
     
     /**
+     * Settings as a JSON document the user can keep or move to another machine.
+     */
+    @Throws(CoreException::class)override fun `exportPreferences`(): kotlin.String {
+            return FfiConverterString.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.uniffi_gh_trend_core_fn_method_ghtrendcore_export_preferences(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
      * Fetches trending repositories. With `force = false` a fresh cache wins;
      * on network failure an expired cache is served instead of an error.
      */
@@ -1928,6 +1969,24 @@ open class GhTrendCore: Disposable, AutoCloseable, GhTrendCoreInterface
         FfiConverterOptionalString.lower(`since`),
         FfiConverterOptionalString.lower(`language`),
         FfiConverterBoolean.lower(`force`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Restores settings from an exported document and answers what was stored.
+     */
+    @Throws(CoreException::class)override fun `importPreferences`(`json`: kotlin.String): Preferences {
+            return FfiConverterTypePreferences.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.uniffi_gh_trend_core_fn_method_ghtrendcore_import_preferences(
+        it,
+        
+        FfiConverterString.lower(`json`),_status)
 }
     }
     )
@@ -2793,9 +2852,21 @@ data class Preferences (
     val `showLanguageMix`: kotlin.Boolean
     , 
     /**
+     * OpenGraph banner on the detail sheet.
+     */
+    val `showBanners`: kotlin.Boolean
+    , 
+    /**
      * How many rows get the batched GraphQL enrichment; 0 disables it.
      */
     val `enrichmentLimit`: kotlin.UInt
+    , 
+    /**
+     * Ask before dropping a star, and before stopping a watch.
+     */
+    val `confirmUnstar`: kotlin.Boolean
+    , 
+    val `confirmUnwatch`: kotlin.Boolean
     , 
     val `trendingCacheHours`: kotlin.UInt
     , 
@@ -2835,7 +2906,10 @@ public object FfiConverterTypePreferences: FfiConverterRustBuffer<Preferences> {
             FfiConverterString.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
             FfiConverterUInt.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
             FfiConverterUInt.read(buf),
             FfiConverterUInt.read(buf),
             FfiConverterUInt.read(buf),
@@ -2855,7 +2929,10 @@ public object FfiConverterTypePreferences: FfiConverterRustBuffer<Preferences> {
             FfiConverterString.allocationSize(value.`density`) +
             FfiConverterBoolean.allocationSize(value.`showAvatars`) +
             FfiConverterBoolean.allocationSize(value.`showLanguageMix`) +
+            FfiConverterBoolean.allocationSize(value.`showBanners`) +
             FfiConverterUInt.allocationSize(value.`enrichmentLimit`) +
+            FfiConverterBoolean.allocationSize(value.`confirmUnstar`) +
+            FfiConverterBoolean.allocationSize(value.`confirmUnwatch`) +
             FfiConverterUInt.allocationSize(value.`trendingCacheHours`) +
             FfiConverterUInt.allocationSize(value.`detailsCacheHours`) +
             FfiConverterUInt.allocationSize(value.`requestTimeoutSeconds`) +
@@ -2874,7 +2951,10 @@ public object FfiConverterTypePreferences: FfiConverterRustBuffer<Preferences> {
             FfiConverterString.write(value.`density`, buf)
             FfiConverterBoolean.write(value.`showAvatars`, buf)
             FfiConverterBoolean.write(value.`showLanguageMix`, buf)
+            FfiConverterBoolean.write(value.`showBanners`, buf)
             FfiConverterUInt.write(value.`enrichmentLimit`, buf)
+            FfiConverterBoolean.write(value.`confirmUnstar`, buf)
+            FfiConverterBoolean.write(value.`confirmUnwatch`, buf)
             FfiConverterUInt.write(value.`trendingCacheHours`, buf)
             FfiConverterUInt.write(value.`detailsCacheHours`, buf)
             FfiConverterUInt.write(value.`requestTimeoutSeconds`, buf)

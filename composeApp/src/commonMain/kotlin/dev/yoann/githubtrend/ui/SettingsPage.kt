@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +41,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.yoann.githubtrend.data.readTextFile
+import dev.yoann.githubtrend.data.saveTextFile
 import dev.yoann.githubtrend.core.CacheStats
 import dev.yoann.githubtrend.core.CacheTable
 import dev.yoann.githubtrend.core.CoreInfo
@@ -49,6 +52,12 @@ import dev.yoann.githubtrend.resources.about
 import dev.yoann.githubtrend.resources.appearance
 import dev.yoann.githubtrend.resources.auto_refresh
 import dev.yoann.githubtrend.resources.back
+import dev.yoann.githubtrend.resources.backup
+import dev.yoann.githubtrend.resources.backup_export
+import dev.yoann.githubtrend.resources.backup_hint
+import dev.yoann.githubtrend.resources.backup_import
+import dev.yoann.githubtrend.resources.backup_saved
+import dev.yoann.githubtrend.resources.backup_loaded
 import dev.yoann.githubtrend.resources.cache
 import dev.yoann.githubtrend.resources.cache_colors
 import dev.yoann.githubtrend.resources.cache_details
@@ -68,6 +77,7 @@ import dev.yoann.githubtrend.resources.enrichment_hint
 import dev.yoann.githubtrend.resources.feed_section
 import dev.yoann.githubtrend.resources.log_level
 import dev.yoann.githubtrend.resources.logs
+import kotlinx.coroutines.launch
 import dev.yoann.githubtrend.resources.network
 import dev.yoann.githubtrend.resources.off
 import dev.yoann.githubtrend.resources.paths
@@ -117,6 +127,8 @@ fun SettingsPage(
     onChange: (Preferences) -> Unit,
     onClearCache: (CacheTable) -> Unit,
     logTail: suspend (Int) -> String,
+    onExportPreferences: suspend () -> String,
+    onImportPreferences: suspend (String) -> Preferences,
     onBack: () -> Unit,
 ) {
     var showThemeEditor by remember { mutableStateOf(false) }
@@ -158,6 +170,11 @@ fun SettingsPage(
             CacheBody(prefs, stats, onChange, onClearCache)
         }
     }
+    val backup: @Composable () -> Unit = {
+        SettingsCard(stringResource(Res.string.backup)) {
+            BackupBody(onExportPreferences, onImportPreferences)
+        }
+    }
     val network: @Composable () -> Unit = {
         SettingsCard(stringResource(Res.string.network)) {
             NetworkBody(prefs, onChange)
@@ -187,7 +204,7 @@ fun SettingsPage(
                         Modifier.widthIn(max = 720.dp).fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        appearance(); feed(); logs(); cache(); network(); about()
+                        appearance(); feed(); logs(); cache(); backup(); network(); about()
                     }
                 } else {
                     Row(
@@ -195,7 +212,7 @@ fun SettingsPage(
                         horizontalArrangement = Arrangement.spacedBy(20.dp),
                     ) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                            appearance(); feed(); network()
+                            appearance(); feed(); backup(); network()
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                             logs(); cache(); about()
@@ -351,6 +368,96 @@ private fun FeedBody(prefs: Preferences, onChange: (Preferences) -> Unit) {
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+}
+
+/**
+ * Export and import of the settings file.
+ *
+ * The outcome stays next to the buttons rather than in a snackbar: it names the
+ * path that was written, which is what the user needs to move the file.
+ */
+@Composable
+private fun BackupBody(
+    onExport: suspend () -> String,
+    onImport: suspend (String) -> Preferences,
+) {
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var savedPath by remember { mutableStateOf<String?>(null) }
+    var failure by remember { mutableStateOf<String?>(null) }
+    var restored by remember { mutableStateOf(false) }
+
+    fun reset() {
+        savedPath = null
+        failure = null
+        restored = false
+    }
+
+    Text(
+        stringResource(Res.string.backup_hint),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Spacer(Modifier.height(10.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        TextButton(
+            onClick = {
+                if (busy) return@TextButton
+                busy = true
+                reset()
+                scope.launch {
+                    runCatching {
+                        val json = onExport()
+                        saveTextFile("github-trend-preferences.json", json)
+                    }.onSuccess { path -> savedPath = path }
+                        .onFailure { failure = it.message }
+                    busy = false
+                }
+            },
+            enabled = !busy,
+            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
+        ) {
+            Text(stringResource(Res.string.backup_export), style = MaterialTheme.typography.labelMedium)
+        }
+        TextButton(
+            onClick = {
+                if (busy) return@TextButton
+                busy = true
+                reset()
+                scope.launch {
+                    runCatching {
+                        val text = readTextFile()
+                        if (text == null) false else {
+                            onImport(text)
+                            true
+                        }
+                    }.onSuccess { applied -> restored = applied }
+                        .onFailure { failure = it.message }
+                    busy = false
+                }
+            },
+            enabled = !busy,
+            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
+        ) {
+            Text(stringResource(Res.string.backup_import), style = MaterialTheme.typography.labelMedium)
+        }
+    }
+
+    val message = failure
+        ?: savedPath?.let { stringResource(Res.string.backup_saved, it) }
+        ?: if (restored) stringResource(Res.string.backup_loaded) else null
+    message?.let { text ->
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (failure != null) {
+                MaterialTheme.colorScheme.error
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+        )
+    }
 }
 
 @Composable

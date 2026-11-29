@@ -404,6 +404,21 @@ impl GhTrendCore {
         Ok(saved)
     }
 
+    /// Settings as a JSON document the user can keep or move to another machine.
+    pub fn export_preferences(&self) -> Result<String, CoreError> {
+        let json = prefs::export_json(&self.db)?;
+        tracing::info!(bytes = json.len(), "preferences exported");
+        Ok(json)
+    }
+
+    /// Restores settings from an exported document and answers what was stored.
+    pub fn import_preferences(&self, json: String) -> Result<Preferences, CoreError> {
+        let preferences = prefs::import_json(&self.db, &json)?;
+        self.apply(&preferences);
+        tracing::info!(theme = %preferences.theme, "preferences imported");
+        Ok(preferences)
+    }
+
     /// The last lines of today's log file, oldest first.
     pub fn log_tail(&self, lines: u32) -> String {
         logging::tail(lines as usize)

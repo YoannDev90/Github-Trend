@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::db::Db;
 use crate::error::CoreError;
@@ -34,8 +35,15 @@ pub struct Preferences {
     pub show_avatars: bool,
     /// The stacked language bar under each repository.
     pub show_language_mix: bool,
+    /// OpenGraph banner on the detail sheet.
+    pub show_banners: bool,
     /// How many rows get the batched GraphQL enrichment; 0 disables it.
     pub enrichment_limit: u32,
+
+    // ── Actions ─────────────────────────────────────────────────────────────
+    /// Ask before dropping a star, and before stopping a watch.
+    pub confirm_unstar: bool,
+    pub confirm_unwatch: bool,
 
     // ── Cache ───────────────────────────────────────────────────────────────
     pub trending_cache_hours: u32,
@@ -63,6 +71,9 @@ impl Default for Preferences {
             density: "comfortable".to_string(),
             show_avatars: true,
             show_language_mix: true,
+            show_banners: true,
+            confirm_unstar: true,
+            confirm_unwatch: true,
             enrichment_limit: 20,
             trending_cache_hours: 3,
             details_cache_hours: 6,
@@ -127,6 +138,80 @@ pub fn load(db: &Db) -> Result<Preferences, CoreError> {
         .unwrap_or_default()
         .sanitised())
 }
+
+/// Marker written into exported files so an unrelated JSON cannot be imported.
+pub const EXPORT_APP: &str = "github-trend";
+
+/// The preferences as a self-describing JSON document: settings only, never a
+/// token or anything else the vault holds.
+pub fn export_json(db: &Db) -> Result<String, CoreError> {
+    let preferences = load(db)?;
+    let exported_at = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_secs())
+        .unwrap_or(0);
+    let document = serde_json::json!({
+        "app": EXPORT_APP,
+        "format": 1,
+        "exportedAtUnix": exported_at,
+        "preferences": preferences,
+    });
+    serde_json::to_string_pretty(&document).map_err(CoreError::parse)
+}
+
+/// Reads either an exported document or a bare preferences object, then stores
+/// it. Values are validated like any other write, so a hand-edited file cannot
+/// put the UI in a state it cannot render.
+pub fn import_json(db: &Db, json: &str) -> Result<Preferences, CoreError> {
+    let value: Value = serde_json::from_str(json).map_err(CoreError::parse)?;
+
+    if let Some(app) = value.get("app").and_then(Value::as_str) {
+        if app != EXPORT_APP {
+            return Err(CoreError::parse(format!(
+                "this file was exported by \"{app}\", not by {EXPORT_APP}"
+            )));
+        }
+    }
+
+    let body = value.get("preferences").cloned().unwrap_or(value);
+    if !body.is_object() {
+        return Err(CoreError::parse("the file holds no preferences object"));
+    }
+    if !body.as_object().is_some_and(|object| {
+        object
+            .keys()
+            .any(|key| KNOWN_KEYS.contains(&key.as_str()))
+    }) {
+        return Err(CoreError::parse(
+            "the file holds no preference this app knows about",
+        ));
+    }
+
+    let preferences: Preferences = serde_json::from_value(body).map_err(CoreError::parse)?;
+    save(db, &preferences)
+}
+
+const KNOWN_KEYS: [&str; 19] = [
+    "theme",
+    "accent",
+    "autoRefresh",
+    "autoRefreshMinutes",
+    "rememberPeriod",
+    "lastPeriod",
+    "lastLanguages",
+    "density",
+    "showAvatars",
+    "showLanguageMix",
+    "enrichmentLimit",
+    "trendingCacheHours",
+    "detailsCacheHours",
+    "requestTimeoutSeconds",
+    "maxRetries",
+    "logLevel",
+    "showBanners",
+    "confirmUnstar",
+    "confirmUnwatch",
+];
 
 pub fn save(db: &Db, preferences: &Preferences) -> Result<Preferences, CoreError> {
     let clean = preferences.clone().sanitised();
@@ -265,5 +350,48 @@ mod tests {
         assert_eq!(loaded.density, "comfortable");
         assert_eq!(loaded.log_level, "info");
         assert_eq!(loaded.enrichment_limit, 20);
+    }
+
+    #[test]
+    fn an_export_round_trips_through_import() {
+        let (_dir, db) = database();
+        let written = Preferences {
+            theme: "black".to_string(),
+            accent: Some("#4C9AFF".to_string()),
+            last_languages: vec!["Rust".to_string(), "Go".to_string()],
+            show_banners: false,
+            confirm_unstar: false,
+            ..Preferences::default()
+        };
+        save(&db, &written).unwrap();
+
+        let json = export_json(&db).unwrap();
+        assert!(json.contains("\"app\": \"github-trend\""));
+
+        let (_other_dir, other) = database();
+        let restored = import_json(&other, &json).unwrap();
+        assert_eq!(restored, written);
+        assert_eq!(load(&other).unwrap(), written);
+    }
+
+    #[test]
+    fn a_bare_preferences_object_is_accepted() {
+        let (_dir, db) = database();
+        let restored = import_json(&db, r#"{"theme":"light","autoRefreshMinutes":45}"#).unwrap();
+        assert_eq!(restored.theme, "light");
+        assert_eq!(restored.auto_refresh_minutes, 45);
+        assert_eq!(restored.density, "comfortable", "missing keys keep their defaults");
+    }
+
+    #[test]
+    fn a_foreign_file_is_refused() {
+        let (_dir, db) = database();
+        let err = import_json(&db, r#"{"app":"something-else","preferences":{}}"#).unwrap_err();
+        assert!(err.to_string().contains("something-else"));
+
+        let err = import_json(&db, r#"{"name":"not a preference"}"#).unwrap_err();
+        assert!(err.to_string().contains("no preference"));
+
+        assert!(import_json(&db, "not json").is_err());
     }
 }

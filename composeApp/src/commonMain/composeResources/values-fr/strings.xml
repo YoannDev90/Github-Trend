@@ -126,4 +126,10 @@
     <string name="new_list_private">Privée</string>
     <string name="create_list">Créer</string>
     <string name="save">Enregistrer</string>
+    <string name="backup">Sauvegarde</string>
+    <string name="backup_hint">Uniquement les réglages : le fichier ne contient jamais de jeton.</string>
+    <string name="backup_export">Exporter…</string>
+    <string name="backup_import">Importer…</string>
+    <string name="backup_saved">Enregistré dans %1$s</string>
+    <string name="backup_loaded">Réglages restaurés.</string>
 </resources>

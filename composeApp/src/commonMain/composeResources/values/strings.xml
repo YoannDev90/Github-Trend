@@ -126,4 +126,10 @@
     <string name="new_list_private">Private</string>
     <string name="create_list">Create</string>
     <string name="save">Save</string>
+    <string name="backup">Backup</string>
+    <string name="backup_hint">Settings only: the file never holds a token.</string>
+    <string name="backup_export">Export…</string>
+    <string name="backup_import">Import…</string>
+    <string name="backup_saved">Saved to %1$s</string>
+    <string name="backup_loaded">Settings restored.</string>
 </resources>

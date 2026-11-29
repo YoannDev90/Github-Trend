@@ -71,6 +71,11 @@ class CoreGateway(dataDir: String = appDataDirectory()) : AutoCloseable {
     suspend fun savePreferences(preferences: Preferences): Preferences =
         withContext(ioDispatcher) { core.savePreferences(preferences) }
 
+    suspend fun exportPreferences(): String = withContext(ioDispatcher) { core.exportPreferences() }
+
+    suspend fun importPreferences(json: String): Preferences =
+        withContext(ioDispatcher) { core.importPreferences(json) }
+
     suspend fun logTail(lines: Int): String =
         withContext(ioDispatcher) { core.logTail(lines.toUInt()) }
 

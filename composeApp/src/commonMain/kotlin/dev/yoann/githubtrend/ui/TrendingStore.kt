@@ -50,6 +50,9 @@ data class TrendingUiState(
         density = "comfortable",
         showAvatars = true,
         showLanguageMix = true,
+        showBanners = true,
+        confirmUnstar = true,
+        confirmUnwatch = true,
         enrichmentLimit = 20u,
         trendingCacheHours = 3u,
         detailsCacheHours = 6u,
@@ -309,6 +312,15 @@ class TrendingStore(
                 state = state.copy(prefs = saved)
             }
         }
+    }
+
+    suspend fun exportPreferences(): String = gateway.exportPreferences()
+
+    /** Restores settings and reflects them immediately, without a restart. */
+    suspend fun importPreferences(json: String): Preferences {
+        val restored = gateway.importPreferences(json)
+        state = state.copy(prefs = restored)
+        return restored
     }
 
     suspend fun logTail(lines: Int): String =

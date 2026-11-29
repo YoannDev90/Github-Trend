@@ -2,6 +2,9 @@ package dev.yoann.githubtrend.data
 
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.awt.FileDialog
+import java.awt.Frame
 import java.io.File
 
 actual fun appDataDirectory(): String {
@@ -16,3 +19,25 @@ actual fun appDataDirectory(): String {
 }
 
 actual val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+
+actual suspend fun saveTextFile(suggestedName: String, text: String): String? =
+    withContext(Dispatchers.IO) {
+        val dialog = FileDialog(null as Frame?, "Export preferences", FileDialog.SAVE)
+        dialog.file = suggestedName
+        dialog.isVisible = true
+        val name = dialog.file ?: return@withContext null
+        val target = File(dialog.directory ?: return@withContext null, name)
+        runCatching {
+            target.writeText(text)
+            target.absolutePath
+        }.getOrNull()
+    }
+
+actual suspend fun readTextFile(): String? = withContext(Dispatchers.IO) {
+    val dialog = FileDialog(null as Frame?, "Import preferences", FileDialog.LOAD)
+    dialog.file = "*.json"
+    dialog.isVisible = true
+    val name = dialog.file ?: return@withContext null
+    val source = File(dialog.directory ?: return@withContext null, name)
+    runCatching { source.readText() }.getOrNull()
+}
