@@ -17,6 +17,7 @@ import dev.yoann.githubtrend.core.TrendingRepo
 import dev.yoann.githubtrend.data.CoreGateway
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 enum class TimeRange(val apiValue: String) {
@@ -122,6 +123,9 @@ internal fun orderLanguages(languages: Iterable<String?>): List<String> =
         .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
         .map { it.key }
 
+/** Long enough to collapse a burst of toggles, short enough to survive a quit. */
+private const val PREFS_SAVE_DELAY_MS = 200L
+
 /**
  * Screen-level state. Deliberately framework-free (no ViewModel dependency):
  * the Compose tree owns the lifetime and [CoreGateway] owns the data.
@@ -138,6 +142,7 @@ class TrendingStore(
     val info: CoreInfo = gateway.info
 
     private var loadJob: Job? = null
+    private var prefsJob: Job? = null
     private var started = false
 
     fun start() {
@@ -324,13 +329,19 @@ class TrendingStore(
         }
     }
 
+    /**
+     * Saves on a short delay: a burst of toggles used to fire one write each,
+     * and the answers could land out of order and put an older copy back.
+     */
     fun updatePrefs(transform: (Preferences) -> Preferences) {
         val next = transform(state.prefs)
         if (next == state.prefs) return
         state = state.copy(prefs = next)
-        scope.launch {
+        prefsJob?.cancel()
+        prefsJob = scope.launch {
+            delay(PREFS_SAVE_DELAY_MS)
             runCatching { gateway.savePreferences(next) }.onSuccess { saved ->
-                state = state.copy(prefs = saved)
+                if (state.prefs == next) state = state.copy(prefs = saved)
             }
         }
     }
@@ -373,9 +384,8 @@ class TrendingStore(
 
     private fun rememberLanguages(languages: Set<String>) {
         if (!state.prefs.rememberPeriod) return
-        val ordered = languages.toList()
-        if (state.prefs.lastLanguages == ordered) return
-        updatePrefs { it.copy(lastLanguages = ordered) }
+        if (state.prefs.lastLanguages.toSet() == languages) return
+        updatePrefs { it.copy(lastLanguages = languages.toList()) }
     }
 
     private fun paintFromCache() {
