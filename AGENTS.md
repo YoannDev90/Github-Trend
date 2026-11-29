@@ -19,10 +19,29 @@ export PATH=$HOME/.cargo/bin:$PATH
 export JAVA_HOME=$HOME/tools/jdk-21.0.13.1+2
 export ANDROID_HOME=$HOME/tools/android-sdk
 
-cargo test --manifest-path core/gh-trend-core/Cargo.toml   # 70 unit + 1 smoke
+cargo test --manifest-path core/gh-trend-core/Cargo.toml   # 82 unit + 1 smoke
 ./gradlew :composeApp:desktopTest                          # Kotlin tests
 ./gradlew :composeApp:compileDebugKotlinAndroid
 ```
+
+## Releasing
+
+The build lives in `.github/workflows/package.yml`, called by both
+`preview.yml` (pre-release under `preview-N` and a rolling `preview` tag) and
+`release.yml` (`v<version>`, published as latest). Bump
+`[workspace.package] version` in `core/Cargo.toml` first: `release.yml`
+refuses to run when the input and that line disagree, because the version
+names the APK, the .deb and the window title.
+
+```sh
+gh workflow run release.yml --ref <branch> -f version=3.0.0 -f draft=false
+```
+
+The APK is signed with the release keystore only when `KEYSTORE_BASE64`,
+`KEYSTORE_PASSWORD`, `KEY_ALIAS` and `KEY_PASSWORD` are repository secrets.
+Without them the run warns and falls back to the debug key, which the release
+notes then disclose. `install.sh` picks the newest release carrying an APK, so
+a release without one silently falls back to an older tag.
 
 ## Verifying the UI without waiting for CI
 

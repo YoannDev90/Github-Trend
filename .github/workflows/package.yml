@@ -19,6 +19,10 @@ on:
         description: "Photograph the desktop build, for the release notes"
         type: boolean
         default: true
+    outputs:
+      apk_signing:
+        description: "How the APK ended up signed: keystore, debug or none"
+        value: ${{ jobs.package.outputs.apk_signing }}
     secrets:
       KEYSTORE_BASE64:
         description: "base64 of the release keystore; without it the APK is debug-signed"
@@ -34,6 +38,8 @@ jobs:
   package:
     name: Build the artefacts
     runs-on: ubuntu-latest
+    outputs:
+      apk_signing: ${{ steps.signing.outputs.mode }}
     steps:
       - uses: actions/checkout@v4
 
@@ -78,6 +84,7 @@ jobs:
       # Tests live in CI, which runs on every push. This job only produces the
       # artefacts, so it skips them and saves a few minutes.
       - name: Desktop package and APK
+        id: signing
         env:
           ANDROID_SIGNING: ${{ inputs.android }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -86,6 +93,7 @@ jobs:
         run: |
           set -eu
           signing=""
+          mode="$ANDROID_SIGNING"
           case "$ANDROID_SIGNING" in
             keystore)
               if [ -s "$RUNNER_TEMP/release.jks" ]; then
@@ -93,12 +101,16 @@ jobs:
               else
                 echo "::warning::no release keystore in the repository secrets: the APK is debug-signed"
                 signing="-PpreviewSigning=true"
+                mode=debug
               fi
               ;;
             debug) signing="-PpreviewSigning=true" ;;
             none) ;;
             *) echo "::error::android must be keystore, debug or none"; exit 1 ;;
           esac
+          # The notes have to say which key signed the APK, so the caller gets
+          # the mode the build really used.
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
           # createDistributable is listed explicitly: packageDeb only writes the
           # .deb, it does not leave the app image the tarball is made from.
           # shellcheck disable=SC2086 # signing holds several -P flags

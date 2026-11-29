@@ -35,6 +35,7 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
       VERSION: ${{ inputs.version }}
+      APK_SIGNING: ${{ needs.package.outputs.apk_signing }}
     steps:
       - uses: actions/checkout@v4
 
@@ -105,6 +106,13 @@ jobs:
           desktop build this release was cut from. Known gaps: the desktop
           packages are unsigned, and iOS is not wired at all.
           EOF
+          if [ "$APK_SIGNING" != keystore ]; then
+            cat >> notes.md <<EOF
+
+          The APK is signed with the debug key, so Android warns about an
+          unknown source and it cannot replace a Play Store install.
+          EOF
+          fi
           flags=""
           if [ "$DRAFT" = true ]; then flags="--draft"; fi
           gh release create "$tag" dist/* \
