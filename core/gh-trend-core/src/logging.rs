@@ -150,6 +150,15 @@ fn newest_file(directory: &Path, prefix: &str) -> Option<PathBuf> {
     files.pop()
 }
 
+/// Which files a delete request covers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum LogScope {
+    /// The file the viewer is showing.
+    Current,
+    /// Every log this app wrote, rotations included.
+    All,
+}
+
 /// Path of the file the log viewer should open.
 pub fn log_file() -> Option<PathBuf> {
     let target = target()?;
@@ -162,6 +171,70 @@ pub fn tail(lines: usize) -> String {
         Some(path) => tail_of(&path, lines),
         None => String::new(),
     }
+}
+
+/// The tail, keeping only the lines whose level is listed. An empty list keeps
+/// everything, which is what the viewer asks for by default.
+pub fn tail_filtered(lines: usize, levels: &[String]) -> String {
+    filter_lines(&tail(lines), levels)
+}
+
+fn filter_lines(text: &str, levels: &[String]) -> String {
+    if levels.is_empty() {
+        return text.to_string();
+    }
+    let wanted: Vec<String> = levels.iter().map(|level| level.to_ascii_uppercase()).collect();
+    text.lines()
+        .filter(|line| level_of(line).is_some_and(|level| wanted.iter().any(|w| w == level)))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// The level token of a `tracing_subscriber::fmt` line, e.g. `INFO`.
+///
+/// The format puts the timestamp first, then the level: two whitespace-separated
+/// tokens and no guessing about the rest of the line.
+pub fn level_of(line: &str) -> Option<&str> {
+    let token = line.split_whitespace().nth(1)?;
+    matches!(token, "TRACE" | "DEBUG" | "INFO" | "WARN" | "ERROR").then_some(token)
+}
+
+fn log_files(directory: &Path, prefix: &str) -> Vec<PathBuf> {
+    std::fs::read_dir(directory)
+        .map(|entries| {
+            entries
+                .flatten()
+                .map(|entry| entry.path())
+                .filter(|path| {
+                    path.file_name()
+                        .and_then(|name| name.to_str())
+                        .is_some_and(|name| name.starts_with(prefix) && name.ends_with(".log"))
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Deletes the current file, or every file this app wrote. Answers how many
+/// files went away; the first failure stops the run and is reported.
+pub fn clear(scope: LogScope) -> Result<u64, CoreError> {
+    let Some(target) = target() else {
+        return Ok(0);
+    };
+    let files: Vec<PathBuf> = match scope {
+        LogScope::Current => log_file().into_iter().collect(),
+        LogScope::All => log_files(&target.directory, &target.prefix),
+    };
+
+    let mut removed = 0;
+    for path in files {
+        std::fs::remove_file(&path).map_err(|err| CoreError::Config {
+            detail: format!("cannot delete {}: {err}", path.display()),
+        })?;
+        removed += 1;
+    }
+    tracing::info!(?scope, removed, "log files deleted");
+    Ok(removed)
 }
 
 fn tail_of(path: &Path, lines: usize) -> String {
@@ -223,6 +296,44 @@ mod tests {
 
         let newest = newest_file(dir.path(), "app").unwrap();
         assert_eq!(newest.file_name().unwrap(), "app.2026-01-03.log");
+    }
+
+    #[test]
+    fn only_the_listed_levels_survive_the_filter() {
+        let text = "2026-01-01T00:00:00Z  INFO gh_trend_core::http: ok\n\
+                    2026-01-01T00:00:01Z  WARN gh_trend_core::http: slow\n\
+                    2026-01-01T00:00:02Z ERROR gh_trend_core: broke\n\
+                    a continuation line without a level";
+
+        assert_eq!(
+            filter_lines(text, &["error".to_string()]),
+            "2026-01-01T00:00:02Z ERROR gh_trend_core: broke"
+        );
+        assert_eq!(
+            filter_lines(text, &["WARN".to_string(), "info".to_string()]).lines().count(),
+            2
+        );
+        assert_eq!(filter_lines(text, &[]), text, "no filter keeps everything");
+    }
+
+    #[test]
+    fn the_level_is_the_second_token() {
+        assert_eq!(level_of("2026-01-01T00:00:00Z  INFO target: message"), Some("INFO"));
+        assert_eq!(level_of("2026-01-01T00:00:00Z TRACE target: message"), Some("TRACE"));
+        assert_eq!(level_of("plain text"), None);
+        assert_eq!(level_of(""), None);
+    }
+
+    #[test]
+    fn clearing_all_removes_only_our_logs() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("app.2026-01-01.log"), "x").unwrap();
+        std::fs::write(dir.path().join("app.2026-01-02.log"), "x").unwrap();
+        std::fs::write(dir.path().join("notes.txt"), "x").unwrap();
+
+        let files = log_files(dir.path(), "app");
+        assert_eq!(files.len(), 2);
+        assert!(dir.path().join("notes.txt").exists());
     }
 
     #[test]

@@ -16,3 +16,6 @@ expect suspend fun saveTextFile(suggestedName: String, text: String): String?
 
 /** Reads back a file the user picked; null when cancelled or unreadable. */
 expect suspend fun readTextFile(): String?
+
+/** Puts text on the system clipboard; there is no clipboard API in common code. */
+expect fun copyToClipboard(text: String)

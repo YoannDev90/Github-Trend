@@ -5,6 +5,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.awt.FileDialog
 import java.awt.Frame
+import java.awt.Toolkit
+import java.awt.datatransfer.StringSelection
 import java.io.File
 
 actual fun appDataDirectory(): String {
@@ -40,4 +42,9 @@ actual suspend fun readTextFile(): String? = withContext(Dispatchers.IO) {
     val name = dialog.file ?: return@withContext null
     val source = File(dialog.directory ?: return@withContext null, name)
     runCatching { source.readText() }.getOrNull()
+}
+
+actual fun copyToClipboard(text: String) {
+    Toolkit.getDefaultToolkit().systemClipboard
+        .setContents(StringSelection(text), null)
 }

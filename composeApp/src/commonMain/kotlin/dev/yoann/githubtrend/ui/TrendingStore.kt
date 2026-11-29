@@ -10,6 +10,7 @@ import dev.yoann.githubtrend.core.CacheStats
 import dev.yoann.githubtrend.core.CacheTable
 import dev.yoann.githubtrend.core.CoreInfo
 import dev.yoann.githubtrend.core.LanguageStat
+import dev.yoann.githubtrend.core.LogScope
 import dev.yoann.githubtrend.core.Preferences
 import dev.yoann.githubtrend.core.RepoFacts
 import dev.yoann.githubtrend.core.TrendingRepo
@@ -323,8 +324,10 @@ class TrendingStore(
         return restored
     }
 
-    suspend fun logTail(lines: Int): String =
-        runCatching { gateway.logTail(lines) }.getOrDefault("")
+    suspend fun logTail(lines: Int, levels: List<String>): String =
+        runCatching { gateway.logTail(lines, levels) }.getOrDefault("")
+
+    suspend fun clearLogs(scope: LogScope): Long = gateway.clearLogs(scope)
 
     fun refreshStats() {
         scope.launch {

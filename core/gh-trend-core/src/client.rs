@@ -12,7 +12,7 @@ use crate::error::CoreError;
 use crate::http::{Http, NetworkPolicy};
 use crate::languages::{self, LanguageStat};
 use crate::lists::{self, RepoListMembership, StarList};
-use crate::logging;
+use crate::logging::{self, LogScope};
 use crate::model::{LanguageColor, TrendingRepo};
 use crate::popularity;
 use crate::prefs::{self, Preferences};
@@ -422,6 +422,16 @@ impl GhTrendCore {
     /// The last lines of today's log file, oldest first.
     pub fn log_tail(&self, lines: u32) -> String {
         logging::tail(lines as usize)
+    }
+
+    /// The same tail, keeping only the given levels (`error`, `warn`, …).
+    pub fn log_tail_filtered(&self, lines: u32, levels: Vec<String>) -> String {
+        logging::tail_filtered(lines as usize, &levels)
+    }
+
+    /// Deletes the shown log file, or every log file. Answers how many went.
+    pub fn clear_logs(&self, scope: LogScope) -> Result<u64, CoreError> {
+        logging::clear(scope)
     }
 
     /// Path of the current log file, for the "open folder" affordance.

@@ -132,4 +132,13 @@
     <string name="backup_import">Importer…</string>
     <string name="backup_saved">Enregistré dans %1$s</string>
     <string name="backup_loaded">Réglages restaurés.</string>
+    <string name="log_copy">Copier</string>
+    <string name="log_copied">Copié</string>
+    <string name="log_clear_current">Supprimer ce fichier</string>
+    <string name="log_clear_all">Tout supprimer</string>
+    <string name="log_clear_confirm">Supprimer les journaux ?</string>
+    <string name="log_deleted">%1$d fichier(s) supprimé(s)</string>
+    <string name="log_levels_all">Tous</string>
+    <string name="log_pause">Pause</string>
+    <string name="log_resume">Reprendre</string>
 </resources>

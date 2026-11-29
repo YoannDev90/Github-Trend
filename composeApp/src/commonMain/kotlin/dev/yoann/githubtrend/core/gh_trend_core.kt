@@ -747,6 +747,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_clear_cache(
     ): Int
+    external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_clear_logs(
+    ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_create_star_list(
     ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_dismiss_repo(
@@ -770,6 +772,8 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_log_file(
     ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_log_tail(
+    ): Int
+    external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_log_tail_filtered(
     ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_preferences(
     ): Int
@@ -836,6 +840,8 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_clear_cache(`ptr`: Long,`table`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Long
+    external fun uniffi_gh_trend_core_fn_method_ghtrendcore_clear_logs(`ptr`: Long,`scope`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): Long
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_create_star_list(`ptr`: Long,`name`: RustBuffer.ByValue,`description`: RustBuffer.ByValue,`isPrivate`: Byte,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_dismiss_repo(`ptr`: Long,`fullName`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
@@ -859,6 +865,8 @@ internal object UniffiLib {
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_log_file(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_log_tail(`ptr`: Long,`lines`: Int,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_gh_trend_core_fn_method_ghtrendcore_log_tail_filtered(`ptr`: Long,`lines`: Int,`levels`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_preferences(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -1022,6 +1030,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_clear_cache() and 0xFFFF) != 30285) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_clear_logs() and 0xFFFF) != 11718) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_create_star_list() and 0xFFFF) != 34759) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1056,6 +1067,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_log_tail() and 0xFFFF) != 41980) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_log_tail_filtered() and 0xFFFF) != 61211) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_preferences() and 0xFFFF) != 488) {
@@ -1556,6 +1570,11 @@ public interface GhTrendCoreInterface {
     
     fun `clearCache`(`table`: CacheTable): kotlin.ULong
     
+    /**
+     * Deletes the shown log file, or every log file. Answers how many went.
+     */
+    fun `clearLogs`(`scope`: LogScope): kotlin.ULong
+    
     fun `createStarList`(`name`: kotlin.String, `description`: kotlin.String?, `isPrivate`: kotlin.Boolean): StarList
     
     /**
@@ -1606,6 +1625,11 @@ public interface GhTrendCoreInterface {
      * The last lines of today's log file, oldest first.
      */
     fun `logTail`(`lines`: kotlin.UInt): kotlin.String
+    
+    /**
+     * The same tail, keeping only the given levels (`error`, `warn`, …).
+     */
+    fun `logTailFiltered`(`lines`: kotlin.UInt, `levels`: List<kotlin.String>): kotlin.String
     
     fun `preferences`(): Preferences
     
@@ -1890,6 +1914,24 @@ open class GhTrendCore: Disposable, AutoCloseable, GhTrendCoreInterface
     
 
     
+    /**
+     * Deletes the shown log file, or every log file. Answers how many went.
+     */
+    @Throws(CoreException::class)override fun `clearLogs`(`scope`: LogScope): kotlin.ULong {
+            return FfiConverterULong.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.uniffi_gh_trend_core_fn_method_ghtrendcore_clear_logs(
+        it,
+        
+        FfiConverterTypeLogScope.lower(`scope`),_status)
+}
+    }
+    )
+    }
+    
+
+    
     @Throws(CoreException::class)override fun `createStarList`(`name`: kotlin.String, `description`: kotlin.String?, `isPrivate`: kotlin.Boolean): StarList {
             return FfiConverterTypeStarList.lift(
     callWithHandle {
@@ -2083,6 +2125,24 @@ open class GhTrendCore: Disposable, AutoCloseable, GhTrendCoreInterface
         it,
         
         FfiConverterUInt.lower(`lines`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The same tail, keeping only the given levels (`error`, `warn`, …).
+     */override fun `logTailFiltered`(`lines`: kotlin.UInt, `levels`: List<kotlin.String>): kotlin.String {
+            return FfiConverterString.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_gh_trend_core_fn_method_ghtrendcore_log_tail_filtered(
+        it,
+        
+        FfiConverterUInt.lower(`lines`),
+        FfiConverterSequenceString.lower(`levels`),_status)
 }
     }
     )
@@ -3660,6 +3720,49 @@ public object FfiConverterTypeDataSource: FfiConverterRustBuffer<DataSource> {
     override fun allocationSize(value: DataSource) = 4UL
 
     override fun write(value: DataSource, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
+ * Which files a delete request covers.
+ */
+
+enum class LogScope {
+    
+    /**
+     * The file the viewer is showing.
+     */
+    CURRENT,
+    /**
+     * Every log this app wrote, rotations included.
+     */
+    ALL;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeLogScope: FfiConverterRustBuffer<LogScope> {
+    override fun read(buf: ByteBuffer) = try {
+        LogScope.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: LogScope) = 4UL
+
+    override fun write(value: LogScope, buf: ByteBuffer) {
         buf.putInt(value.ordinal + 1)
     }
 }

@@ -3,6 +3,8 @@ package dev.yoann.githubtrend.data
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import android.content.ClipData
+import android.content.ClipboardManager
 import java.io.File
 
 /**
@@ -11,6 +13,9 @@ import java.io.File
  */
 object AndroidData {
     var directory: String = ""
+
+    /** Set by the activity; the clipboard needs a context, not an activity. */
+    var context: android.content.Context? = null
 }
 
 actual fun appDataDirectory(): String = AndroidData.directory
@@ -37,4 +42,10 @@ actual suspend fun saveTextFile(suggestedName: String, text: String): String? =
 actual suspend fun readTextFile(): String? = withContext(Dispatchers.IO) {
     val source = backupFile()
     if (source.exists()) runCatching { source.readText() }.getOrNull() else null
+}
+
+actual fun copyToClipboard(text: String) {
+    val context = AndroidData.context ?: return
+    val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return
+    clipboard.setPrimaryClip(ClipData.newPlainText("GitHub Trend", text))
 }

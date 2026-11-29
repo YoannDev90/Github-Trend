@@ -11,6 +11,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         AndroidData.directory = filesDir.absolutePath
+        AndroidData.context = applicationContext
         enableEdgeToEdge()
         setContent { App() }
     }

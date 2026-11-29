@@ -29,6 +29,7 @@ pub use client::{CoreInfo, GhTrendCore};
 pub use db::{CacheStats, CacheTable};
 pub use facts::{LanguageShare, RepoFacts};
 pub use languages::LanguageStat;
+pub use logging::LogScope;
 pub use popularity::LanguageRank;
 pub use error::CoreError;
 pub use auth::{AuthSession, DeviceCode};

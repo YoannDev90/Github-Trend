@@ -8,6 +8,7 @@ import dev.yoann.githubtrend.core.RepoActionState
 import dev.yoann.githubtrend.core.GhTrendCore
 import dev.yoann.githubtrend.core.LanguageColor
 import dev.yoann.githubtrend.core.LanguageStat
+import dev.yoann.githubtrend.core.LogScope
 import dev.yoann.githubtrend.core.Preferences
 import dev.yoann.githubtrend.core.RepoFacts
 import dev.yoann.githubtrend.core.RepoListMembership
@@ -76,8 +77,11 @@ class CoreGateway(dataDir: String = appDataDirectory()) : AutoCloseable {
     suspend fun importPreferences(json: String): Preferences =
         withContext(ioDispatcher) { core.importPreferences(json) }
 
-    suspend fun logTail(lines: Int): String =
-        withContext(ioDispatcher) { core.logTail(lines.toUInt()) }
+    suspend fun logTail(lines: Int, levels: List<String>): String =
+        withContext(ioDispatcher) { core.logTailFiltered(lines.toUInt(), levels) }
+
+    suspend fun clearLogs(scope: LogScope): Long =
+        withContext(ioDispatcher) { core.clearLogs(scope).toLong() }
 
     suspend fun logFile(): String = withContext(ioDispatcher) { core.logFile() }
 

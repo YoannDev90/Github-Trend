@@ -46,6 +46,7 @@ import dev.yoann.githubtrend.data.saveTextFile
 import dev.yoann.githubtrend.core.CacheStats
 import dev.yoann.githubtrend.core.CacheTable
 import dev.yoann.githubtrend.core.CoreInfo
+import dev.yoann.githubtrend.core.LogScope
 import dev.yoann.githubtrend.core.Preferences
 import dev.yoann.githubtrend.resources.Res
 import dev.yoann.githubtrend.resources.about
@@ -126,7 +127,8 @@ fun SettingsPage(
     appVersion: String,
     onChange: (Preferences) -> Unit,
     onClearCache: (CacheTable) -> Unit,
-    logTail: suspend (Int) -> String,
+    logTail: suspend (Int, List<String>) -> String,
+    onClearLogs: suspend (LogScope) -> Long,
     onExportPreferences: suspend () -> String,
     onImportPreferences: suspend (String) -> Preferences,
     onBack: () -> Unit,
@@ -146,6 +148,7 @@ fun SettingsPage(
         LogViewerDialog(
             path = info?.logFile.orEmpty(),
             loadTail = logTail,
+            clearLogs = onClearLogs,
             onClose = { showLog = false },
         )
     }

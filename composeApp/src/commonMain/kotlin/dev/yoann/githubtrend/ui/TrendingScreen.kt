@@ -140,6 +140,7 @@ fun TrendingScreen(store: TrendingStore, account: AccountStore) {
             onChange = { next -> store.updatePrefs { next } },
             onClearCache = store::clearCache,
             logTail = store::logTail,
+            onClearLogs = store::clearLogs,
             onExportPreferences = store::exportPreferences,
             onImportPreferences = store::importPreferences,
             onBack = { showSettings = false },

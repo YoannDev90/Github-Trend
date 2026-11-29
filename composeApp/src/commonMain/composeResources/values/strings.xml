@@ -132,4 +132,13 @@
     <string name="backup_import">Import…</string>
     <string name="backup_saved">Saved to %1$s</string>
     <string name="backup_loaded">Settings restored.</string>
+    <string name="log_copy">Copy</string>
+    <string name="log_copied">Copied</string>
+    <string name="log_clear_current">Delete this file</string>
+    <string name="log_clear_all">Delete all</string>
+    <string name="log_clear_confirm">Delete the log files?</string>
+    <string name="log_deleted">%1$d file(s) deleted</string>
+    <string name="log_levels_all">All</string>
+    <string name="log_pause">Pause</string>
+    <string name="log_resume">Resume</string>
 </resources>
