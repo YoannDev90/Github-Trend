@@ -379,6 +379,62 @@ impl GhTrendCore {
         Ok(facts)
     }
 
+    /// How many people contributed to a repository.
+    ///
+    /// GraphQL has no such count, so this is the one REST request the detail
+    /// sheet pays. The answer is folded into the cached facts, which means a
+    /// sheet reopened within the details TTL costs nothing.
+    pub fn contributor_total(&self, full_name: String, force: bool) -> Result<u64, CoreError> {
+        let slug = full_name.trim().to_string();
+        if !force {
+            if let Some(cached) = self.cached_contributors(&slug) {
+                return Ok(cached);
+            }
+        }
+        let token = auth::token(&self.db, &self.vault).ok();
+        let total = facts::fetch_contributor_total(
+            &self.http,
+            &self.config(),
+            &slug,
+            token.as_deref(),
+        )?;
+        self.store_contributors(&slug, total);
+        tracing::debug!(slug, total, authenticated = token.is_some(), "contributors counted");
+        Ok(total)
+    }
+
+    fn cached_contributors(&self, slug: &str) -> Option<u64> {
+        let (owner, name) = slug.split_once('/')?;
+        let json = self.db.repo_details_json(owner, name).ok().flatten()?;
+        serde_json::from_str::<facts::RepoFacts>(&json)
+            .ok()?
+            .contributors_total
+    }
+
+    fn store_contributors(&self, slug: &str, total: u64) {
+        let Some((owner, name)) = slug.split_once('/') else {
+            return;
+        };
+        let Ok(Some(json)) = self.db.repo_details_json(owner, name) else {
+            return;
+        };
+        let Ok(mut cached) = serde_json::from_str::<facts::RepoFacts>(&json) else {
+            return;
+        };
+        cached.contributors_total = Some(total);
+        let Ok(updated) = serde_json::to_string(&cached) else {
+            return;
+        };
+        if let Err(err) = self.db.put_repo_details(
+            owner,
+            name,
+            &updated,
+            self.config().trending.repository_details_cache_ttl_hours,
+        ) {
+            tracing::warn!(slug, %err, "failed to cache the contributor count");
+        }
+    }
+
     pub fn preferences(&self) -> Result<Preferences, CoreError> {
         prefs::load(&self.db)
     }

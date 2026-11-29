@@ -80,6 +80,27 @@ impl Http {
         response.json().map_err(CoreError::parse)
     }
 
+    /// A GET that also answers the `Link` header, which is how the REST API
+    /// reports a total without paging through it.
+    pub fn get_json_with_link(
+        &self,
+        url: &str,
+        query: &[(&str, &str)],
+        bearer: Option<&str>,
+    ) -> Result<(Value, Option<String>), CoreError> {
+        let response = self.execute("GET", url, || {
+            let request = self
+                .client
+                .get(url)
+                .header(ACCEPT, GITHUB_JSON)
+                .query(query);
+            with_bearer(request, bearer)
+        })?;
+        let link = header(&response, "link");
+        let body = response.json().map_err(CoreError::parse)?;
+        Ok((body, link))
+    }
+
     pub fn post_json(
         &self,
         url: &str,

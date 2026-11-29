@@ -19,7 +19,7 @@ export PATH=$HOME/.cargo/bin:$PATH
 export JAVA_HOME=$HOME/tools/jdk-21.0.13.1+2
 export ANDROID_HOME=$HOME/tools/android-sdk
 
-cargo test --manifest-path core/gh-trend-core/Cargo.toml   # 52 unit + 1 smoke
+cargo test --manifest-path core/gh-trend-core/Cargo.toml   # 70 unit + 1 smoke
 ./gradlew :composeApp:desktopTest                          # Kotlin tests
 ./gradlew :composeApp:compileDebugKotlinAndroid
 ```

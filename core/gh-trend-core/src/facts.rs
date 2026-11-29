@@ -55,6 +55,10 @@ pub struct RepoFacts {
     pub homepage: Option<String>,
     pub latest_release: Option<String>,
     pub latest_release_seconds_ago: Option<u64>,
+    /// Only known once asked for: GraphQL has no contributor count, so the
+    /// sheet pays one REST request the first time it is opened.
+    #[serde(default)]
+    pub contributors_total: Option<u64>,
 }
 
 /// The fields every alias asks for. Kept in one place so the query and the
@@ -156,6 +160,7 @@ fn from_graph_ql(node: &Value, now: u64) -> Option<RepoFacts> {
             .and_then(Value::as_str)
             .filter(|published| !published.is_empty())
             .map(|published| seconds_ago(published, now)),
+        contributors_total: None,
     })
 }
 
@@ -232,6 +237,7 @@ pub fn parse_rest(repo: &Value, languages: Option<&Value>, now: u64) -> Option<R
         homepage: non_empty(repo.get("homepage").and_then(Value::as_str)),
         latest_release: None,
         latest_release_seconds_ago: None,
+        contributors_total: None,
     })
 }
 
@@ -347,6 +353,50 @@ pub fn fetch_many(
         .iter()
         .filter_map(|slug| by_name.get(slug.as_str()).map(|facts| (*facts).clone()))
         .collect())
+}
+
+/// Reads a contributor count out of `GET /repos/{o}/{r}/contributors?per_page=1`.
+///
+/// The REST API answers one page and puts the last page number in the `Link`
+/// header; with `per_page=1` that number is the count. A single page without
+/// the header means the body itself is the whole list.
+pub fn contributor_total(body: &Value, link: Option<&str>) -> u64 {
+    if let Some(last) = link.and_then(|link| {
+        link.split(',')
+            .find(|part| part.contains("rel=\"last\""))
+    }) {
+        // `per_page=1` also contains `page=`, hence the rightmost split.
+        if let Some(page) = last
+            .rsplit_once("page=")
+            .and_then(|(_, rest)| rest.split(|c: char| !c.is_ascii_digit()).next())
+            .and_then(|digits| digits.parse::<u64>().ok())
+        {
+            return page;
+        }
+    }
+    body.as_array().map(|items| items.len() as u64).unwrap_or(0)
+}
+
+/// The one extra request the detail sheet pays for the contributor total.
+pub fn fetch_contributor_total(
+    http: &Http,
+    config: &Config,
+    slug: &str,
+    token: Option<&str>,
+) -> Result<u64, CoreError> {
+    let (owner, name) = slug
+        .split_once('/')
+        .filter(|(owner, name)| !owner.is_empty() && !name.is_empty())
+        .ok_or_else(|| CoreError::Parse {
+            detail: format!("not an owner/name slug: {slug}"),
+        })?;
+    let base = config.github.api_base_url.trim_end_matches('/');
+    let (body, link) = http.get_json_with_link(
+        &format!("{base}/repos/{owner}/{name}/contributors"),
+        &[("per_page", "1"), ("anon", "1")],
+        token,
+    )?;
+    Ok(contributor_total(&body, link.as_deref()))
 }
 
 fn normalise(slugs: &[String]) -> Vec<String> {
@@ -671,12 +721,27 @@ mod tests {
             homepage: None,
             latest_release: None,
             latest_release_seconds_ago: None,
+            contributors_total: None,
         }];
         store(&db, &config, &facts);
 
         let cached = cached_facts(&db, "a/b", 0).expect("hit");
         assert_eq!(cached, facts[0]);
         assert!(cached_facts(&db, "missing/repo", 0).is_none());
+    }
+
+    #[test]
+    fn the_contributor_count_comes_from_the_last_page() {
+        let link = Some(
+            r#"<https://api.github.com/repositories/1/contributors?anon=1&per_page=1&page=2>; rel="next", <https://api.github.com/repositories/1/contributors?anon=1&per_page=1&page=812>; rel="last""#,
+        );
+        assert_eq!(contributor_total(&json!([{ "login": "a" }]), link), 812);
+        // One page and no Link header: the body is the whole list.
+        assert_eq!(contributor_total(&json!([{ "login": "a" }]), None), 1);
+        assert_eq!(contributor_total(&json!([]), None), 0);
+        // A header without rel="last" must not be mistaken for a total.
+        let only_next = Some(r#"<https://api.github.com/x?page=7>; rel="next""#);
+        assert_eq!(contributor_total(&json!([]), only_next), 0);
     }
 
     #[test]

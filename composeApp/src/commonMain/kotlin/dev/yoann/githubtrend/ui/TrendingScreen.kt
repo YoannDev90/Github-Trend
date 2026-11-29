@@ -167,6 +167,7 @@ fun TrendingScreen(store: TrendingStore, account: AccountStore, startAt: StartSc
             pending = accountState.isPending(sheetRepo.fullName),
             showBanner = state.prefs.showBanners,
             showTopics = state.prefs.showTopics,
+            contributors = state.contributorTotals[sheetRepo.fullName],
             onToggleStar = { account.toggleStar(sheetRepo, state.prefs.confirmUnstar) },
             onToggleWatch = { account.toggleWatch(sheetRepo, state.prefs.confirmUnwatch) },
             onOpenLists = { listRepo = sheetRepo },

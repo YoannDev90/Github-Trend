@@ -9,7 +9,7 @@ README.
 | UI | C# / .NET 8 + Avalonia 11, MVVM | Kotlin / Compose Multiplatform |
 | Cœur | C# dans le projet `Github-Trend.Core` | Rust (`core/gh-trend-core`) exposé par UniFFI 0.33 |
 | Volume | ~11 200 lignes `.cs` + `.axaml` | ~19 100 lignes Rust, ~9 000 lignes Kotlin (dont 3 672 de bindings générés) |
-| Tests | aucun projet de test | 69 tests Rust, 6 fichiers de tests Kotlin (desktop) |
+| Tests | aucun projet de test | 70 tests Rust, 6 fichiers de tests Kotlin (desktop) |
 
 Légende : ✅ parité · ⭐ mieux qu'avant · ⚠️ partiel ou différent · ❌ absent
 
@@ -55,7 +55,7 @@ Légende : ✅ parité · ⭐ mieux qu'avant · ⚠️ partiel ou différent · 
 | Issues ouvertes | ❌ | oui | ⭐ |
 | « Mis à jour il y a… » | oui | oui | ✅ |
 | Avatars des contributeurs | oui (15 connecté / 5 anonyme) | oui, avec réglage on/off | ✅ |
-| Nombre total de contributeurs | oui | ❌ | ⚠️ |
+| Nombre total de contributeurs | oui | dans la fiche : une requête REST `per_page=1` lit la dernière page du lien | ✅ |
 | Barre de répartition des langages | ❌ | oui, avec réglage on/off | ⭐ |
 | Densité confortable / compacte | ❌ | oui | ⭐ |
 | Actions en ligne | ouvrir, étoiler, veiller, masquer, enregistrer | ouvrir, étoiler, veiller, masquer | ⚠️ |
@@ -75,6 +75,7 @@ Légende : ✅ parité · ⭐ mieux qu'avant · ⚠️ partiel ou différent · 
 | Répartition des langages | ❌ | barre empilée + légende à deux colonnes (% et octets) | ⭐ |
 | Topics | dans la carte | dans la fiche | ✅ |
 | Page d'accueil du projet | récupérée (`homepageUrl`) | lien affiché quand GitHub en renseigne une | ✅ |
+| Nombre de contributeurs | ❌ | oui, tuile « Contributeurs », comptée à la première ouverture puis gardée avec les faits | ⭐ |
 
 ## 5. Actions GitHub
 
@@ -181,7 +182,7 @@ Légende : ✅ parité · ⭐ mieux qu'avant · ⚠️ partiel ou différent · 
 | Base de données | SQLite (SQLitePCLRaw) | SQLite (rusqlite) | ✅ |
 | Requêtes GraphQL | fichiers `.graphql` + chargeur | requêtes construites en Rust, alias par lot | ⚠️ |
 | Politique réseau | retry + jitter + veille de quota (`X-RateLimit`, `Retry-After`) | retry + backoff, lecture des en-têtes de quota pour les logs | ✅ |
-| Tests automatisés | ❌ | 69 tests Rust, 6 fichiers Kotlin | ⭐ |
+| Tests automatisés | ❌ | 70 tests Rust, 6 fichiers Kotlin | ⭐ |
 | CI | build + release | build + tests + données de langages + préversion avec captures | ⭐ |
 | Dépendances vulnérables | a déjà nécessité une montée de SQLitePCLRaw | auditées par `cargo`/Gradle | ⭐ |
 
@@ -192,9 +193,7 @@ Légende : ✅ parité · ⭐ mieux qu'avant · ⚠️ partiel ou différent · 
    dialogue ; tout le reste de l'outillage GraphQL existe déjà côté Rust.
 2. **Compteur d'images du cache** — affiche toujours 0 ; le brancher sur le cache
    de Coil ou retirer la ligne.
-3. **Nombre total de contributeurs** — la donnée est dans la réponse GraphQL,
-   seul l'affichage manque.
-4. **Empaquetage** : RPM et AppImage d'abord (déjà couverts par `jpackage`),
+3. **Empaquetage** : RPM et AppImage d'abord (déjà couverts par `jpackage`),
    Windows ensuite.
 
 ## 14. Ce que le nouveau client apporte
@@ -203,7 +202,7 @@ Légende : ✅ parité · ⭐ mieux qu'avant · ⚠️ partiel ou différent · 
   largeur, densité compacte, thème noir et accent personnalisable.
 - Lecture hors ligne assumée : la liste apparaît immédiatement, avec une
   pastille qui dit d'où viennent les données.
-- Un seul cœur Rust testé (69 tests) partagé par le bureau et Android, au lieu de
+- Un seul cœur Rust testé (70 tests) partagé par le bureau et Android, au lieu de
   deux chemins C# non testés.
 - Réglages là où l'ancien avait des constantes : TTL, délais réseau, nombre de
   tentatives, taille des lots GraphQL, niveau de journal.

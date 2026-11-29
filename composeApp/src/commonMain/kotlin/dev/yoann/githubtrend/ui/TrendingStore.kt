@@ -62,6 +62,8 @@ data class TrendingUiState(
         maxRetries = 2u,
         logLevel = "info",
     ),
+    /** slug -> contributor count, only for the sheets that were opened. */
+    val contributorTotals: Map<String, Long> = emptyMap(),
     val stats: CacheStats? = null,
     /** Catalogue languages ordered by measured usage, zeroes last. */
     val languageStats: List<LanguageStat> = emptyList(),
@@ -240,6 +242,23 @@ class TrendingStore(
 
     fun openSheet(repo: TrendingRepo) {
         state = state.copy(sheet = repo.fullName)
+        loadContributorTotal(repo.fullName)
+    }
+
+    /**
+     * The sheet shows how many people contributed; the core knows it only from
+     * the REST endpoint, so the number arrives a moment after the sheet opens.
+     */
+    fun loadContributorTotal(slug: String) {
+        if (slug in state.contributorTotals) return
+        scope.launch {
+            runCatching { gateway.contributorTotal(slug) }
+                .onSuccess { total ->
+                    if (total > 0) {
+                        state = state.copy(contributorTotals = state.contributorTotals + (slug to total))
+                    }
+                }
+        }
     }
 
     fun closeSheet() {

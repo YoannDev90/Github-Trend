@@ -743,11 +743,15 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_cache_stats(
     ): Int
+    external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_cached_contributors(
+    ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_cached_trending(
     ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_clear_cache(
     ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_clear_logs(
+    ): Int
+    external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_contributor_total(
     ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_create_star_list(
     ): Int
@@ -797,6 +801,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_star_lists(
     ): Int
+    external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_store_contributors(
+    ): Int
     external fun uniffi_gh_trend_core_checksum_constructor_ghtrendcore_new(
     ): Int
     external fun ffi_gh_trend_core_uniffi_contract_version(
@@ -836,11 +842,15 @@ internal object UniffiLib {
     ): Unit
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_cache_stats(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_gh_trend_core_fn_method_ghtrendcore_cached_contributors(`ptr`: Long,`slug`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_cached_trending(`ptr`: Long,`since`: RustBuffer.ByValue,`language`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_clear_cache(`ptr`: Long,`table`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Long
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_clear_logs(`ptr`: Long,`scope`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): Long
+    external fun uniffi_gh_trend_core_fn_method_ghtrendcore_contributor_total(`ptr`: Long,`fullName`: RustBuffer.ByValue,`force`: Byte,uniffi_out_err: Pointer, 
     ): Long
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_create_star_list(`ptr`: Long,`name`: RustBuffer.ByValue,`description`: RustBuffer.ByValue,`isPrivate`: Byte,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -890,6 +900,8 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_star_lists(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_gh_trend_core_fn_method_ghtrendcore_store_contributors(`ptr`: Long,`slug`: RustBuffer.ByValue,`total`: Long,uniffi_out_err: Pointer, 
+    ): Unit
     external fun ffi_gh_trend_core_rustbuffer_alloc(`size`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun ffi_gh_trend_core_rustbuffer_from_bytes(`bytes`: ForeignBytes.ByValue,uniffi_out_err: Pointer, 
@@ -1024,6 +1036,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_cache_stats() and 0xFFFF) != 27990) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_cached_contributors() and 0xFFFF) != 57093) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_cached_trending() and 0xFFFF) != 11234) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1031,6 +1046,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_clear_logs() and 0xFFFF) != 11718) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_contributor_total() and 0xFFFF) != 15017) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_create_star_list() and 0xFFFF) != 34759) {
@@ -1103,6 +1121,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_star_lists() and 0xFFFF) != 10161) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_store_contributors() and 0xFFFF) != 60619) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_gh_trend_core_checksum_constructor_ghtrendcore_new() and 0xFFFF) != 48357) {
@@ -1562,6 +1583,8 @@ public interface GhTrendCoreInterface {
     
     fun `cacheStats`(): CacheStats
     
+    fun `cachedContributors`(`slug`: kotlin.String): kotlin.ULong?
+    
     /**
      * Instant, offline-friendly read of whatever is in the database, even if
      * expired. Used to paint the list on first frame.
@@ -1574,6 +1597,15 @@ public interface GhTrendCoreInterface {
      * Deletes the shown log file, or every log file. Answers how many went.
      */
     fun `clearLogs`(`scope`: LogScope): kotlin.ULong
+    
+    /**
+     * How many people contributed to a repository.
+     *
+     * GraphQL has no such count, so this is the one REST request the detail
+     * sheet pays. The answer is folded into the cached facts, which means a
+     * sheet reopened within the details TTL costs nothing.
+     */
+    fun `contributorTotal`(`fullName`: kotlin.String, `force`: kotlin.Boolean): kotlin.ULong
     
     fun `createStarList`(`name`: kotlin.String, `description`: kotlin.String?, `isPrivate`: kotlin.Boolean): StarList
     
@@ -1675,6 +1707,8 @@ public interface GhTrendCoreInterface {
      * Every list of the signed-in viewer, newest membership counts included.
      */
     fun `starLists`(): List<StarList>
+    
+    fun `storeContributors`(`slug`: kotlin.String, `total`: kotlin.ULong)
     
     companion object
 }
@@ -1878,6 +1912,20 @@ open class GhTrendCore: Disposable, AutoCloseable, GhTrendCoreInterface
     }
     
 
+    override fun `cachedContributors`(`slug`: kotlin.String): kotlin.ULong? {
+            return FfiConverterOptionalULong.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_gh_trend_core_fn_method_ghtrendcore_cached_contributors(
+        it,
+        
+        FfiConverterString.lower(`slug`),_status)
+}
+    }
+    )
+    }
+    
+
     
     /**
      * Instant, offline-friendly read of whatever is in the database, even if
@@ -1925,6 +1973,29 @@ open class GhTrendCore: Disposable, AutoCloseable, GhTrendCoreInterface
         it,
         
         FfiConverterTypeLogScope.lower(`scope`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * How many people contributed to a repository.
+     *
+     * GraphQL has no such count, so this is the one REST request the detail
+     * sheet pays. The answer is folded into the cached facts, which means a
+     * sheet reopened within the details TTL costs nothing.
+     */
+    @Throws(CoreException::class)override fun `contributorTotal`(`fullName`: kotlin.String, `force`: kotlin.Boolean): kotlin.ULong {
+            return FfiConverterULong.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.uniffi_gh_trend_core_fn_method_ghtrendcore_contributor_total(
+        it,
+        
+        FfiConverterString.lower(`fullName`),
+        FfiConverterBoolean.lower(`force`),_status)
 }
     }
     )
@@ -2339,6 +2410,20 @@ open class GhTrendCore: Disposable, AutoCloseable, GhTrendCoreInterface
     }
     )
     }
+    
+
+    override fun `storeContributors`(`slug`: kotlin.String, `total`: kotlin.ULong)
+        = 
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_gh_trend_core_fn_method_ghtrendcore_store_contributors(
+        it,
+        
+        FfiConverterString.lower(`slug`),
+        FfiConverterULong.lower(`total`),_status)
+}
+    }
+    
     
 
     
@@ -3115,6 +3200,12 @@ data class RepoFacts (
     val `latestRelease`: kotlin.String?
     , 
     val `latestReleaseSecondsAgo`: kotlin.ULong?
+    , 
+    /**
+     * Only known once asked for: GraphQL has no contributor count, so the
+     * sheet pays one REST request the first time it is opened.
+     */
+    val `contributorsTotal`: kotlin.ULong?
     
 ){
     
@@ -3148,6 +3239,7 @@ public object FfiConverterTypeRepoFacts: FfiConverterRustBuffer<RepoFacts> {
             FfiConverterOptionalString.read(buf),
             FfiConverterOptionalString.read(buf),
             FfiConverterOptionalULong.read(buf),
+            FfiConverterOptionalULong.read(buf),
         )
     }
 
@@ -3168,7 +3260,8 @@ public object FfiConverterTypeRepoFacts: FfiConverterRustBuffer<RepoFacts> {
             FfiConverterULong.allocationSize(value.`sizeKb`) +
             FfiConverterOptionalString.allocationSize(value.`homepage`) +
             FfiConverterOptionalString.allocationSize(value.`latestRelease`) +
-            FfiConverterOptionalULong.allocationSize(value.`latestReleaseSecondsAgo`)
+            FfiConverterOptionalULong.allocationSize(value.`latestReleaseSecondsAgo`) +
+            FfiConverterOptionalULong.allocationSize(value.`contributorsTotal`)
     )
 
     override fun write(value: RepoFacts, buf: ByteBuffer) {
@@ -3189,6 +3282,7 @@ public object FfiConverterTypeRepoFacts: FfiConverterRustBuffer<RepoFacts> {
             FfiConverterOptionalString.write(value.`homepage`, buf)
             FfiConverterOptionalString.write(value.`latestRelease`, buf)
             FfiConverterOptionalULong.write(value.`latestReleaseSecondsAgo`, buf)
+            FfiConverterOptionalULong.write(value.`contributorsTotal`, buf)
     }
 }
 

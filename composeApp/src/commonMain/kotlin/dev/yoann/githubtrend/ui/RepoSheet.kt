@@ -68,6 +68,7 @@ import dev.yoann.githubtrend.resources.release_label
 import dev.yoann.githubtrend.resources.size_label
 import dev.yoann.githubtrend.resources.star_lists
 import dev.yoann.githubtrend.resources.stars_label
+import dev.yoann.githubtrend.resources.contributors_label
 import dev.yoann.githubtrend.resources.topics_label
 import dev.yoann.githubtrend.resources.watchers_label
 import org.jetbrains.compose.resources.stringResource
@@ -115,6 +116,7 @@ fun RepoSheet(
     pending: Boolean,
     showBanner: Boolean,
     showTopics: Boolean,
+    contributors: Long?,
     onToggleStar: () -> Unit,
     onToggleWatch: () -> Unit,
     onOpenLists: () -> Unit,
@@ -167,7 +169,7 @@ fun RepoSheet(
                             }
                         }
                         Column(Modifier.weight(1f)) {
-                            SheetFacts(facts)
+                            SheetFacts(facts, contributors)
                         }
                     }
                     Row(
@@ -187,9 +189,9 @@ fun RepoSheet(
                     SheetHeader(repo, facts, colors)
                     facts?.let {
                         SheetCodeMix(it, colors, columns = 1)
-                        SheetFacts(it)
+                        SheetFacts(it, contributors)
                         if (showTopics) SheetTopics(it)
-                    } ?: SheetFacts(null)
+                    } ?: SheetFacts(null, contributors)
                     Spacer(Modifier.height(22.dp))
                     actions()
                 }
@@ -297,7 +299,7 @@ private fun SheetCodeMix(facts: RepoFacts, colors: Map<String, String>, columns:
 }
 
 @Composable
-private fun SheetFacts(facts: RepoFacts?) {
+private fun SheetFacts(facts: RepoFacts?, contributors: Long?) {
     if (facts == null) {
         Spacer(Modifier.height(16.dp))
         Text(
@@ -308,7 +310,7 @@ private fun SheetFacts(facts: RepoFacts?) {
         return
     }
     Spacer(Modifier.height(20.dp))
-    facts.tiles().chunked(2).forEach { pair ->
+    facts.tiles(contributors).chunked(2).forEach { pair ->
         Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
             pair.forEach { (label, value) -> FactTile(label, value, Modifier.weight(1f)) }
             if (pair.size == 1) Spacer(Modifier.weight(1f))
@@ -377,7 +379,7 @@ private fun SheetActions(
 
 /** Label/value pairs shown as tiles; the order is the reading order. */
 @Composable
-private fun RepoFacts.tiles(): List<Pair<String, String>> = listOf(
+private fun RepoFacts.tiles(contributors: Long?): List<Pair<String, String>> = listOf(
     stringResource(Res.string.stars_label) to compactCount(stars.toLong()),
     stringResource(Res.string.forks_label) to compactCount(forks.toLong()),
     stringResource(Res.string.watchers_label) to compactCount(watchers.toLong()),
@@ -387,7 +389,10 @@ private fun RepoFacts.tiles(): List<Pair<String, String>> = listOf(
     stringResource(Res.string.created_label) to ageText(createdSecondsAgo),
     stringResource(Res.string.push_label) to ageText(pushedSecondsAgo),
     stringResource(Res.string.release_label) to (latestRelease ?: stringResource(Res.string.no_release)),
-)
+).let { tiles ->
+    // Unknown until the REST answer arrives: better absent than wrong.
+    if (contributors == null) tiles else tiles + (stringResource(Res.string.contributors_label) to compactCount(contributors))
+}
 
 /** Pull requests can legitimately be zero, and zero is a fact worth showing. */
 private fun compactLong(value: ULong): String = compactCount(value.toLong())

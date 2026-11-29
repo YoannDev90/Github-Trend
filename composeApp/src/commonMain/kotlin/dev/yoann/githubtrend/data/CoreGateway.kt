@@ -65,6 +65,10 @@ class CoreGateway(dataDir: String = appDataDirectory()) : AutoCloseable {
     suspend fun repoFacts(fullNames: List<String>, force: Boolean = false): List<RepoFacts> =
         withContext(ioDispatcher) { core.repoFacts(fullNames, force) }
 
+    /** One REST request, folded into the cached facts so a reopen is free. */
+    suspend fun contributorTotal(fullName: String, force: Boolean = false): Long =
+        withContext(ioDispatcher) { core.contributorTotal(fullName, force).toLong() }
+
     // ── Preferences ────────────────────────────────────────────────────────
 
     suspend fun preferences(): Preferences = withContext(ioDispatcher) { core.preferences() }

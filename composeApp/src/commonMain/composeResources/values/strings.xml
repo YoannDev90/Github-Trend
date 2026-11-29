@@ -80,6 +80,7 @@
     <string name="size_label">Size</string>
     <string name="created_label">Created</string>
     <string name="push_label">Last push</string>
+    <string name="contributors_label">Contributors</string>
     <string name="release_label">Latest release</string>
     <string name="no_release">None</string>
     <string name="archived_label">Archived</string>

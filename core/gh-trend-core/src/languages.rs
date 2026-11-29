@@ -166,6 +166,7 @@ mod tests {
             homepage: None,
             latest_release: None,
             latest_release_seconds_ago: None,
+            contributors_total: None,
         }
     }
 
