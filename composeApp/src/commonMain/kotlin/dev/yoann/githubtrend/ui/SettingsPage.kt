@@ -138,9 +138,10 @@ fun SettingsPage(
     onExportPreferences: suspend () -> String,
     onImportPreferences: suspend (String) -> Preferences,
     onBack: () -> Unit,
+    startAt: StartScreen = StartScreen.Feed,
 ) {
-    var showThemeEditor by remember { mutableStateOf(false) }
-    var showLog by remember { mutableStateOf(false) }
+    var showThemeEditor by remember { mutableStateOf(startAt == StartScreen.ThemeEditor) }
+    var showLog by remember { mutableStateOf(startAt == StartScreen.Log) }
 
     if (showThemeEditor) {
         ThemeEditorDialog(

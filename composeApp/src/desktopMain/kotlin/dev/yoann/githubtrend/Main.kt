@@ -11,6 +11,7 @@ import dev.yoann.githubtrend.resources.Res
 import dev.yoann.githubtrend.resources.app_name
 import dev.yoann.githubtrend.resources.logo
 import dev.yoann.githubtrend.ui.App
+import dev.yoann.githubtrend.ui.StartScreen
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -25,8 +26,9 @@ private fun screenSize(): DpSize {
     return DpSize((bounds.width - 80).dp, (bounds.height - 80).dp)
 }
 
-fun main() {
+fun main(args: Array<String>) {
     configureNativeLibraryPath()
+    val startAt = StartScreen.fromArgs(args.toList())
     application {
         Window(
             onCloseRequest = ::exitApplication,
@@ -38,7 +40,7 @@ fun main() {
                 size = screenSize(),
             ),
         ) {
-            App()
+            App(startAt)
         }
     }
 }

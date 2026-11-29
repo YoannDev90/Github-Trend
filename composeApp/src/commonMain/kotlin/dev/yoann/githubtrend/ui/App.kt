@@ -32,8 +32,13 @@ import dev.yoann.githubtrend.resources.error_title
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 
+/**
+ * [startAt] opens a screen straight away instead of the feed. It exists so the
+ * screenshot job can photograph settings, the theme editor and the log without
+ * clicking through the app, where every click is a coordinate that goes stale.
+ */
 @Composable
-fun App() {
+fun App(startAt: StartScreen = StartScreen.Feed) {
     val context = LocalPlatformContext.current
     LaunchedEffect(Unit) {
         SingletonImageLoader.setSafe {
@@ -68,7 +73,7 @@ fun App() {
                 }
             }
 
-            TrendingScreen(store, account)
+            TrendingScreen(store, account, startAt)
         } else {
             BootFailure(boot.exceptionOrNull())
         }

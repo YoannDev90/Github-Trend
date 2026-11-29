@@ -74,30 +74,28 @@ jobs:
           mkdir -p /tmp/shot screenshot
           app=./composeApp/build/compose/binaries/main/app/GithubTrend/bin/GithubTrend
 
-          # Clicks are written as offsets from the window's top-left corner, so a
-          # change of screen size or window position cannot silently turn them
-          # into clicks on something else.
-          geom() {
-            X=48 Y=48 WIDTH=1344 HEIGHT=838
-            win=$(xdotool search --name 'Github Trend' | head -1)
-            # Pin the window so the offsets below stay valid whatever the app
-            # restored from its last session.
-            [ -n "$win" ] && xdotool windowsize "$win" 1344 838 windowmove "$win" 48 48
-            sleep 2
-            eval "$(xdotool search --name 'Github Trend' getwindowgeometry --shell 2>/dev/null | tr '\n' ' ')" || true
-          }
-          tap() { xdotool mousemove $((X + $1)) $((Y + $2)) click 1 || true; }
-
+          # The detail sheet is opened on the first row; every other screen has a
+          # command-line switch, so no shot depends on a button coordinate.
           shoot() {
             $app >/tmp/app.log 2>&1 &
             pid=$!
             sleep 22
             import -window root "screenshot/$1.png" || true
-            # The detail sheet is the densest screen: open it on the first row.
-            geom
-            tap 712 204
+            xdotool mousemove 760 250 click 1 || true
             sleep 4
             import -window root "screenshot/$2.png" || true
+            kill $pid 2>/dev/null || true
+            sleep 2
+          }
+
+          # Opens the app on a screen and photographs it, then closes it.
+          shot_at() {
+            local name=$1
+            shift
+            $app "$@" >/tmp/app.log 2>&1 &
+            pid=$!
+            sleep 22
+            import -window root "screenshot/$name.png" || true
             kill $pid 2>/dev/null || true
             sleep 2
           }
@@ -114,35 +112,10 @@ jobs:
             "INSERT INTO preferences (id, data_json) VALUES (1, '{\"theme\":\"black\",\"accent\":\"#7C5CFF\"}') ON CONFLICT(id) DO UPDATE SET data_json = excluded.data_json;"
           shoot ui-black ui-black-sheet
 
-          # Settings is a page: the gear swaps the feed for it.
-          $app >/tmp/app.log 2>&1 &
-          pid=$!
-          sleep 22
-          geom
-          # The gear sits in the header row, right-aligned against the content margin.
-          tap $((WIDTH - 40)) 61
-          sleep 3
-          import -window root screenshot/ui-settings.png || true
-          # "Edit theme…" opens the editor over the page.
-          tap 175 220
-          sleep 3
-          import -window root screenshot/ui-theme-editor.png || true
-          kill $pid 2>/dev/null || true
-          sleep 2
-
-          # "View the log", in the Logs card of the right column.
-          $app >/tmp/app.log 2>&1 &
-          pid=$!
-          sleep 20
-          geom
-          tap $((WIDTH - 40)) 61
-          sleep 3
-          # "View the log", in the Logs card of the right column.
-          tap 752 304
-          sleep 4
-          import -window root screenshot/ui-log.png || true
-          kill $pid 2>/dev/null || true
-          sleep 2
+          # Settings is a page; the theme editor and the log open over it.
+          shot_at ui-settings --settings
+          shot_at ui-theme-editor --theme
+          shot_at ui-log --log
 
           # Run 5: compact density with avatars and the language bar off.
           sqlite3 /tmp/shot/Github_Trend/github-trend.db \

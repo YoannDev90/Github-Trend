@@ -110,9 +110,9 @@ import org.jetbrains.compose.resources.stringResource
 private val CardShape = RoundedCornerShape(14.dp)
 
 @Composable
-fun TrendingScreen(store: TrendingStore, account: AccountStore) {
+fun TrendingScreen(store: TrendingStore, account: AccountStore, startAt: StartScreen = StartScreen.Feed) {
     val state = store.state
-    var showSettings by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(startAt != StartScreen.Feed) }
     var showHidden by remember { mutableStateOf(false) }
     var listRepo by remember { mutableStateOf<TrendingRepo?>(null) }
     val accountState = account.state
@@ -150,6 +150,7 @@ fun TrendingScreen(store: TrendingStore, account: AccountStore) {
             onExportPreferences = store::exportPreferences,
             onImportPreferences = store::importPreferences,
             onBack = { showSettings = false },
+            startAt = startAt,
         )
         return
     }

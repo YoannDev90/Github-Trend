@@ -33,12 +33,15 @@ first. `xvfb`, `xdotool`, `imagemagick` and `sqlite3` install with apt once
 ```sh
 Xvfb :99 -screen 0 1440x960x24 &
 export DISPLAY=:99 XDG_DATA_HOME=/tmp/loc
-./composeApp/build/compose/binaries/main/app/GithubTrend/bin/GithubTrend &
+./composeApp/build/compose/binaries/main/app/GithubTrend/bin/GithubTrend --log &
 sleep 22
-xdotool mousemove 1255 94 click 1        # the settings gear
-xdotool mousemove 720 600 click --repeat 6 5   # wheel-scroll the dialog
 import -window root /tmp/x.png
 ```
+
+The desktop binary opens the feed, settings, the theme editor or the log
+directly: `--settings`, `--theme`, `--log`. Use those instead of clicking the
+gear, whose position moves with the header (the hidden-repos pill makes the row
+taller).
 
 Gotchas learned the hard way:
 
@@ -49,9 +52,10 @@ Gotchas learned the hard way:
   and reinstall what vanished (`apt-get install -y openjdk-21-jdk-headless xvfb
   xdotool imagemagick sqlite3`, plus `rustup-init` for Rust — Debian's rustc
   1.85 is too old for the locked dependencies).
-- Coordinates, window 1240x830 inside a 1440x960 screen: gear at (1255, 94),
-  "Edit theme…" at (160, 268), "View the log" at (727, 353). Settings is a full
-  page now, so nothing needs scrolling to be captured.
+- The window asks for screen minus 80 dp on each axis, so 1440x960 gives
+  1360x880. The header row height depends on what the feed shows (the
+  hidden-repos pill is a button), which is why the gear is not a stable click
+  target: prefer the `--settings` / `--theme` / `--log` switches.
 - Avatars: the feed asks GitHub for `s=40`, so the core rewrites the query to
   `s=160` (`text::avatar_url`). Anything smaller is visibly muddy at 22 dp.
 - Language ranking is data, not app logic: `.github/workflows/languages.yml`
