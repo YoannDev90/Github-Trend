@@ -4,6 +4,9 @@ use crate::config::Config;
 use crate::error::de_count;
 use crate::text;
 
+/// Big enough for the 22 dp avatars of the feed on a 3x screen.
+const AVATAR_PIXELS: u32 = 160;
+
 /// A trending repository, as seen by the UI. Values are already normalised:
 /// counts are numbers, URLs are unescaped, the banner URL is derived.
 #[derive(Debug, Clone, uniffi::Record)]
@@ -98,7 +101,7 @@ impl TrendingRepo {
                     let profile_url = text::html_unescape(builder.profile.trim());
                     Builder {
                         login: text::slug_of(&profile_url),
-                        avatar_url: text::html_unescape(builder.avatar.trim()),
+                        avatar_url: text::avatar_url(&builder.avatar, AVATAR_PIXELS),
                         profile_url,
                     }
                 })
@@ -196,7 +199,7 @@ mod tests {
         assert_eq!(repo.builders[0].login, "urmauur");
         assert_eq!(
             repo.builders[0].avatar_url,
-            "https://avatars.githubusercontent.com/u/10354610?s=40&v=4"
+            "https://avatars.githubusercontent.com/u/10354610?s=160&v=4"
         );
     }
 }

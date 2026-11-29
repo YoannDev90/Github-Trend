@@ -757,6 +757,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_language_colors(
     ): Int
+    external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_language_stats(
+    ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_languages(
     ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_log_file(
@@ -831,6 +833,8 @@ internal object UniffiLib {
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_info(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_language_colors(`ptr`: Long,`force`: Byte,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_gh_trend_core_fn_method_ghtrendcore_language_stats(`ptr`: Long,`force`: Byte,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_languages(`ptr`: Long,`force`: Byte,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -1007,6 +1011,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_language_colors() and 0xFFFF) != 39956) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_language_stats() and 0xFFFF) != 21216) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_languages() and 0xFFFF) != 23291) {
@@ -1526,6 +1533,12 @@ public interface GhTrendCoreInterface {
     fun `languageColors`(`force`: kotlin.Boolean): List<LanguageColor>
     
     /**
+     * Every language the catalogue knows, ordered by how much of it the cache
+     * has seen. Ranking lives in `languages`.
+     */
+    fun `languageStats`(`force`: kotlin.Boolean): List<LanguageStat>
+    
+    /**
      * Language names offered by the filter, catalogue order.
      */
     fun `languages`(`force`: kotlin.Boolean): List<kotlin.String>
@@ -1878,6 +1891,24 @@ open class GhTrendCore: Disposable, AutoCloseable, GhTrendCoreInterface
     callWithHandle {
     uniffiRustCallWithError(CoreException) { _status ->
     UniffiLib.uniffi_gh_trend_core_fn_method_ghtrendcore_language_colors(
+        it,
+        
+        FfiConverterBoolean.lower(`force`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Every language the catalogue knows, ordered by how much of it the cache
+     * has seen. Ranking lives in `languages`.
+     */override fun `languageStats`(`force`: kotlin.Boolean): List<LanguageStat> {
+            return FfiConverterSequenceTypeLanguageStat.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_gh_trend_core_fn_method_ghtrendcore_language_stats(
         it,
         
         FfiConverterBoolean.lower(`force`),_status)
@@ -2484,6 +2515,63 @@ public object FfiConverterTypeLanguageShare: FfiConverterRustBuffer<LanguageShar
             FfiConverterString.write(value.`name`, buf)
             FfiConverterOptionalString.write(value.`color`, buf)
             FfiConverterDouble.write(value.`percent`, buf)
+            FfiConverterULong.write(value.`bytes`, buf)
+    }
+}
+
+
+
+data class LanguageStat (
+    val `language`: kotlin.String
+    , 
+    /**
+     * Repositories of the cached feeds that use it, counted once each.
+     */
+    val `feed`: kotlin.UInt
+    , 
+    /**
+     * Repositories with cached details that use it.
+     */
+    val `repos`: kotlin.UInt
+    , 
+    /**
+     * Code seen for it, summed over those details.
+     */
+    val `bytes`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeLanguageStat: FfiConverterRustBuffer<LanguageStat> {
+    override fun read(buf: ByteBuffer): LanguageStat {
+        return LanguageStat(
+            FfiConverterString.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: LanguageStat) = (
+            FfiConverterString.allocationSize(value.`language`) +
+            FfiConverterUInt.allocationSize(value.`feed`) +
+            FfiConverterUInt.allocationSize(value.`repos`) +
+            FfiConverterULong.allocationSize(value.`bytes`)
+    )
+
+    override fun write(value: LanguageStat, buf: ByteBuffer) {
+            FfiConverterString.write(value.`language`, buf)
+            FfiConverterUInt.write(value.`feed`, buf)
+            FfiConverterUInt.write(value.`repos`, buf)
             FfiConverterULong.write(value.`bytes`, buf)
     }
 }
@@ -3440,6 +3528,34 @@ public object FfiConverterSequenceTypeLanguageShare: FfiConverterRustBuffer<List
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeLanguageShare.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeLanguageStat: FfiConverterRustBuffer<List<LanguageStat>> {
+    override fun read(buf: ByteBuffer): List<LanguageStat> {
+        val len = buf.getInt()
+        return List<LanguageStat>(len) {
+            FfiConverterTypeLanguageStat.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<LanguageStat>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeLanguageStat.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<LanguageStat>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeLanguageStat.write(it, buf)
         }
     }
 }

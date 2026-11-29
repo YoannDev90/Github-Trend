@@ -268,6 +268,24 @@ impl Db {
             .optional()?)
     }
 
+    /// Every cached trending body, so the language ranking can start from what
+    /// the feed itself shows instead of waiting for detail sheets to be opened.
+    pub fn all_trending_json(&self) -> Result<Vec<String>, CoreError> {
+        let conn = self.lock();
+        let mut stmt = conn.prepare("SELECT data_json FROM trending_cache")?;
+        let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
+        Ok(rows.collect::<Result<Vec<_>, _>>()?)
+    }
+
+    /// Every cached detail payload, expired rows included: the usage ranking is
+    /// a record of what was seen, not of what is still fresh.
+    pub fn all_details_json(&self) -> Result<Vec<String>, CoreError> {
+        let conn = self.lock();
+        let mut stmt = conn.prepare("SELECT data_json FROM repository_details_cache")?;
+        let rows = stmt.query_map([], |row| row.get::<_, String>(0))?;
+        Ok(rows.collect::<Result<Vec<_>, _>>()?)
+    }
+
     pub fn put_repo_details(
         &self,
         owner: &str,

@@ -7,6 +7,7 @@ import dev.yoann.githubtrend.core.DeviceCode
 import dev.yoann.githubtrend.core.RepoActionState
 import dev.yoann.githubtrend.core.GhTrendCore
 import dev.yoann.githubtrend.core.LanguageColor
+import dev.yoann.githubtrend.core.LanguageStat
 import dev.yoann.githubtrend.core.Preferences
 import dev.yoann.githubtrend.core.RepoFacts
 import dev.yoann.githubtrend.core.TrendingRepo
@@ -43,6 +44,10 @@ class CoreGateway(dataDir: String = appDataDirectory()) : AutoCloseable {
     /** Catalogue of languages the filter can offer; empty when unreachable. */
     suspend fun languages(force: Boolean = false): List<String> =
         withContext(ioDispatcher) { core.languages(force) }
+
+    /** Every language, ordered by how much of it the cache has seen. */
+    suspend fun languageStats(force: Boolean = false): List<LanguageStat> =
+        withContext(ioDispatcher) { core.languageStats(force) }
 
     suspend fun cacheStats(): CacheStats = withContext(ioDispatcher) { core.cacheStats() }
 

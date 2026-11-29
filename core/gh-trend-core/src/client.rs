@@ -10,6 +10,7 @@ use crate::db::{CacheStats, CacheTable, Db};
 use crate::facts::{self, RepoFacts};
 use crate::error::CoreError;
 use crate::http::{Http, NetworkPolicy};
+use crate::languages::{self, LanguageStat};
 use crate::logging;
 use crate::model::{LanguageColor, TrendingRepo};
 use crate::prefs::{self, Preferences};
@@ -182,6 +183,22 @@ impl GhTrendCore {
     /// Language names offered by the filter, catalogue order.
     pub fn languages(&self, force: bool) -> Vec<String> {
         trending::language_catalog(&self.db, &self.http, &self.config(), force)
+    }
+
+    /// Every language the catalogue knows, ordered by how much of it the cache
+    /// has seen. Ranking lives in `languages`.
+    pub fn language_stats(&self, force: bool) -> Vec<LanguageStat> {
+        let measured = languages::usage(&self.db).unwrap_or_else(|err| {
+            tracing::warn!(%err, "language usage unavailable");
+            Vec::new()
+        });
+        let catalog = trending::language_catalog(&self.db, &self.http, &self.config(), force);
+        tracing::debug!(
+            measured = measured.len(),
+            catalog = catalog.len(),
+            "language usage ranked"
+        );
+        languages::ranked(measured, catalog)
     }
 
     // ── GitHub account ───────────────────────────────────────────────────────

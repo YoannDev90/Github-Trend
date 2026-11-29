@@ -76,9 +76,59 @@ pub fn slug_of(profile_url: &str) -> String {
         .to_string()
 }
 
+/// GitHub sizes avatars through the `s` query parameter, and the trending feed
+/// asks for 40 px. The UI draws them at 22 dp, so on a HiDPI screen a 40 px
+/// bitmap is stretched and goes muddy; ask for a larger one instead.
+pub fn avatar_url(raw: &str, pixels: u32) -> String {
+    let unescaped = html_unescape(raw);
+    let trimmed = unescaped.trim();
+    if trimmed.is_empty() {
+        return String::new();
+    }
+
+    let (base, query) = trimmed.split_once('?').unwrap_or((trimmed, ""));
+    let mut params: Vec<String> = Vec::new();
+    let mut sized = false;
+
+    for param in query.split('&').filter(|param| !param.is_empty()) {
+        if param.starts_with("s=") {
+            params.push(format!("s={pixels}"));
+            sized = true;
+        } else {
+            params.push(param.to_string());
+        }
+    }
+    if !sized {
+        params.insert(0, format!("s={pixels}"));
+    }
+
+    format!("{base}?{}", params.join("&"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn asks_avatars_for_the_requested_size() {
+        assert_eq!(
+            avatar_url("https://avatars.githubusercontent.com/u/1?s=40&v=4", 160),
+            "https://avatars.githubusercontent.com/u/1?s=160&v=4"
+        );
+        assert_eq!(
+            avatar_url("https://avatars.githubusercontent.com/u/1?s=40&amp;v=4", 160),
+            "https://avatars.githubusercontent.com/u/1?s=160&v=4"
+        );
+        assert_eq!(
+            avatar_url("https://avatars.githubusercontent.com/u/1", 160),
+            "https://avatars.githubusercontent.com/u/1?s=160"
+        );
+        assert_eq!(
+            avatar_url("https://avatars.githubusercontent.com/u/1?v=4", 160),
+            "https://avatars.githubusercontent.com/u/1?s=160&v=4"
+        );
+        assert_eq!(avatar_url("  ", 160), "");
+    }
 
     #[test]
     fn unescapes_avatar_urls() {

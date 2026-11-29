@@ -253,7 +253,7 @@ fn parse_profile(payload: &Value) -> Result<Profile, CoreError> {
         avatar_url: payload
             .get("avatar_url")
             .and_then(Value::as_str)
-            .map(str::to_string),
+            .map(|url| crate::text::avatar_url(url, 160)),
     })
 }
 
