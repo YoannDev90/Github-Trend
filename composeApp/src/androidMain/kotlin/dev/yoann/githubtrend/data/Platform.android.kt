@@ -20,6 +20,12 @@ object AndroidData {
 
 actual fun appDataDirectory(): String = AndroidData.directory
 
+actual fun imageCacheDirectory(): String {
+    val context = AndroidData.context
+        ?: return File(appDataDirectory(), "images").absolutePath
+    return File(context.cacheDir, "images").absolutePath
+}
+
 actual val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 
 /**

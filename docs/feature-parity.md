@@ -130,8 +130,8 @@ Légende : ✅ parité · ⭐ mieux qu'avant · ⚠️ partiel ou différent · 
 | Cache des tendances | oui, 24 h | oui, TTL réglable | ⭐ |
 | Cache des détails | oui, 1 h | oui, TTL réglable | ⭐ |
 | Cache des couleurs | oui, 24 h | oui | ✅ |
-| Cache des images | oui, 1 h, alimenté par l'app | table présente, jamais alimentée : les images passent par Coil, le compteur affiche toujours 0 | ⚠️ |
-| Compteurs par cache | 3 | 4 | ✅ |
+| Cache des images | oui, 1 h, alimenté par l'app | cache disque de Coil dans `<données>/images`, plafonné à 96 Mo, aucune entrée de réglage | ✅ |
+| Compteurs par cache | 3 | 3 (trending, couleurs, faits) | ✅ |
 | Taille de la base | ❌ | oui | ⭐ |
 | Purge par cache | oui | oui | ✅ |
 
@@ -191,9 +191,7 @@ Légende : ✅ parité · ⭐ mieux qu'avant · ⚠️ partiel ou différent · 
 1. **Listes d'étoiles GitHub** — la seule fonction entièrement perdue qui n'a pas
    d'équivalent ailleurs. Elle demande une mutation GraphQL et une petite boîte de
    dialogue ; tout le reste de l'outillage GraphQL existe déjà côté Rust.
-2. **Compteur d'images du cache** — affiche toujours 0 ; le brancher sur le cache
-   de Coil ou retirer la ligne.
-3. **Empaquetage** : RPM et AppImage d'abord (déjà couverts par `jpackage`),
+2. **Empaquetage** : RPM et AppImage d'abord (déjà couverts par `jpackage`),
    Windows ensuite.
 
 ## 14. Ce que le nouveau client apporte

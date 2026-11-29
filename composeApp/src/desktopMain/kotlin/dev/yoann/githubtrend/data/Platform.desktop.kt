@@ -20,6 +20,8 @@ actual fun appDataDirectory(): String {
     return File(base, "Github_Trend").absolutePath
 }
 
+actual fun imageCacheDirectory(): String = File(appDataDirectory(), "images").absolutePath
+
 actual val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 
 actual suspend fun saveTextFile(suggestedName: String, text: String): String? =

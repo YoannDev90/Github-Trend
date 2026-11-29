@@ -8,6 +8,13 @@ import kotlinx.coroutines.CoroutineDispatcher
  */
 expect fun appDataDirectory(): String
 
+/**
+ * Where Coil keeps decoded images. Desktop uses the data directory (Coil's own
+ * default is a temporary folder that /tmp cleanup wipes); Android uses the
+ * cache directory the platform is allowed to reclaim.
+ */
+expect fun imageCacheDirectory(): String
+
 /** Dispatchers.IO is JVM-only; iOS will map this to Dispatchers.Default. */
 expect val ioDispatcher: CoroutineDispatcher
 

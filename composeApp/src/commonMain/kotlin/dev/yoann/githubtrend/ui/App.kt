@@ -23,8 +23,11 @@ import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
+import coil3.disk.DiskCache
 import coil3.network.ktor3.KtorNetworkFetcherFactory
 import coil3.request.crossfade
+import dev.yoann.githubtrend.data.imageCacheDirectory
+import okio.Path.Companion.toPath
 import dev.yoann.githubtrend.data.CoreGateway
 import dev.yoann.githubtrend.resources.Res
 import dev.yoann.githubtrend.resources.boot_failed
@@ -44,6 +47,14 @@ fun App(startAt: StartScreen = StartScreen.Feed) {
         SingletonImageLoader.setSafe {
             ImageLoader.Builder(context)
                 .components { add(KtorNetworkFetcherFactory()) }
+                // A 96 MB ceiling keeps the avatars and banners of weeks of
+                // browsing without letting the folder grow unnoticed.
+                .diskCache {
+                    DiskCache.Builder()
+                        .directory(imageCacheDirectory().toPath())
+                        .maxSizeBytes(96L * 1024 * 1024)
+                        .build()
+                }
                 .crossfade(true)
                 .build()
         }
