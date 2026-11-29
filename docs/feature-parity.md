@@ -84,7 +84,7 @@ Légende : ✅ parité · ⭐ mieux qu'avant · ⚠️ partiel ou différent · 
 | Ouvrir dans le navigateur | oui | oui | ✅ |
 | Étoiler / dé-étoiler | GraphQL, avec confirmation optionnelle | REST, mise à jour optimiste, sans confirmation | ⚠️ |
 | Veiller / dé-veiller | GraphQL, avec confirmation optionnelle | REST, sans confirmation | ⚠️ |
-| Enregistrer dans une liste d'étoiles GitHub | oui : lecture des listes, création à la volée | ❌ | ❌ |
+| Enregistrer dans une liste d'étoiles GitHub | oui : lecture des listes, création à la volée | oui : bouton « Listes » dans la fiche, cases à cocher, création à la volée, l'étoile est posée à l'enregistrement | ✅ |
 | Masquer un dépôt | oui | oui | ✅ |
 | Voir les dépôts masqués | oui, fenêtre listant les dépôts | fenêtre : restaurer un dépôt ou tout restaurer | ✅ |
 | Tout restaurer | oui | oui | ✅ |
@@ -188,10 +188,7 @@ Légende : ✅ parité · ⭐ mieux qu'avant · ⚠️ partiel ou différent · 
 
 ## 13. À récupérer, par ordre d'intérêt
 
-1. **Listes d'étoiles GitHub** — la seule fonction entièrement perdue qui n'a pas
-   d'équivalent ailleurs. Elle demande une mutation GraphQL et une petite boîte de
-   dialogue ; tout le reste de l'outillage GraphQL existe déjà côté Rust.
-2. **Empaquetage** : RPM et AppImage d'abord (déjà couverts par `jpackage`),
+1. **Empaquetage** : RPM et AppImage d'abord (déjà couverts par `jpackage`),
    Windows ensuite.
 
 ## 14. Ce que le nouveau client apporte

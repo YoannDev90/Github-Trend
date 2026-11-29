@@ -134,8 +134,14 @@ class AccountStore(
     suspend fun createStarList(name: String, isPrivate: Boolean): StarList =
         gateway.createStarList(name, null, isPrivate)
 
-    suspend fun saveLists(repo: TrendingRepo, listIds: List<String>) =
+    /** Lists only hold starred repositories, so saving stars the repo first. */
+    suspend fun saveLists(repo: TrendingRepo, listIds: List<String>) {
+        if (listIds.isNotEmpty() && !state.isStarred(repo.fullName)) {
+            val starred = gateway.setStar(repo.owner, repo.repoName, true)
+            state = state.copy(starred = state.starred + (repo.fullName to starred.starred))
+        }
         gateway.setRepoLists(repo.owner, repo.repoName, listIds)
+    }
 
     fun toggleStar(repo: TrendingRepo, confirm: Boolean = false) =
         toggle(repo, star = true, confirm = confirm)

@@ -44,7 +44,7 @@ import dev.yoann.githubtrend.resources.Res
 import dev.yoann.githubtrend.resources.cancel
 import dev.yoann.githubtrend.resources.create_list
 import dev.yoann.githubtrend.resources.lists_empty
-import dev.yoann.githubtrend.resources.lists_needs_star
+import dev.yoann.githubtrend.resources.lists_will_star
 import dev.yoann.githubtrend.resources.new_list
 import dev.yoann.githubtrend.resources.new_list_name
 import dev.yoann.githubtrend.resources.new_list_private
@@ -57,9 +57,9 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * Picks the star lists that hold one repository.
  *
- * GitHub only files *starred* repositories into lists, so the checkboxes stay
- * disabled until the repository is starred; the dialog says so instead of
- * letting the save fail with a GraphQL error.
+ * GitHub only files *starred* repositories into lists. Rather than block the
+ * checkboxes, saving stars the repository first, which is what the old client
+ * did; the hint says so.
  */
 @Composable
 fun StarListsDialog(
@@ -147,14 +147,10 @@ fun StarListsDialog(
                     if (starred) {
                         stringResource(Res.string.star_lists_hint)
                     } else {
-                        stringResource(Res.string.lists_needs_star)
+                        stringResource(Res.string.lists_will_star)
                     },
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (starred) {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    } else {
-                        MaterialTheme.colorScheme.error
-                    },
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(12.dp))
 
@@ -174,7 +170,7 @@ fun StarListsDialog(
                             Row(
                                 Modifier
                                     .fillMaxWidth()
-                                    .clickable(enabled = starred) {
+                                    .clickable(enabled = !busy) {
                                         selected = if (list.id in selected) {
                                             selected - list.id
                                         } else {
@@ -186,7 +182,7 @@ fun StarListsDialog(
                             ) {
                                 Checkbox(
                                     checked = list.id in selected,
-                                    enabled = starred,
+                                    enabled = !busy,
                                     onCheckedChange = { checked ->
                                         selected = if (checked) selected + list.id else selected - list.id
                                     },
@@ -244,7 +240,7 @@ fun StarListsDialog(
                         onValueChange = { newName = it.take(100) },
                         placeholder = { Text(stringResource(Res.string.new_list_name)) },
                         singleLine = true,
-                        enabled = starred && !busy,
+                        enabled = !busy,
                         modifier = Modifier.weight(1f),
                     )
                     Spacer(Modifier.width(10.dp))
@@ -257,13 +253,13 @@ fun StarListsDialog(
                         Switch(
                             checked = newPrivate,
                             onCheckedChange = { newPrivate = it },
-                            enabled = starred && !busy,
+                            enabled = !busy,
                         )
                     }
                     Spacer(Modifier.width(6.dp))
                     TextButton(
                         onClick = ::create,
-                        enabled = starred && !busy && newName.isNotBlank(),
+                        enabled = !busy && newName.isNotBlank(),
                     ) {
                         Text(
                             stringResource(Res.string.create_list),
@@ -294,7 +290,7 @@ fun StarListsDialog(
                     TextButton(onClick = onClose) {
                         Text(stringResource(Res.string.cancel), style = MaterialTheme.typography.labelMedium)
                     }
-                    TextButton(onClick = ::commit, enabled = starred && !busy && !loading) {
+                    TextButton(onClick = ::commit, enabled = !busy && !loading) {
                         Text(
                             stringResource(Res.string.save),
                             style = MaterialTheme.typography.labelMedium,

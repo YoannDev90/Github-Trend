@@ -125,7 +125,7 @@
     <string name="back">Retour</string>
     <string name="star_lists">Listes d'étoiles</string>
     <string name="star_lists_hint">Cochez les listes qui doivent contenir ce dépôt.</string>
-    <string name="lists_needs_star">GitHub ne classe que les dépôts étoilés : ajoutez une étoile d'abord.</string>
+    <string name="lists_will_star">GitHub ne classe que les dépôts étoilés : enregistrer ajoute l'étoile.</string>
     <string name="lists_empty">Aucune liste. Créez-en une ci-dessous.</string>
     <string name="new_list">Nouvelle liste</string>
     <string name="new_list_name">Nom de la liste</string>
