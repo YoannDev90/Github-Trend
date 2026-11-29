@@ -3,6 +3,7 @@ name: Preview release
 # Hand-made test build published as a GitHub pre-release.
 # Nothing here is production: the APK is signed with the debug key and the
 # desktop package is unsigned, so both are install-at-your-own-risk builds.
+# The building lives in package.yml, shared with the release workflow.
 on:
   workflow_dispatch:
 
@@ -10,142 +11,35 @@ permissions:
   contents: write
 
 jobs:
-  preview:
-    name: Build and publish preview
+  package:
+    name: Package
+    uses: ./.github/workflows/package.yml
+    with:
+      label: sha
+      android: debug
+      screenshots: true
+
+  publish:
+    name: Publish the preview
+    needs: package
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - uses: actions/download-artifact@v4
         with:
-          distribution: temurin
-          java-version: '21'
+          name: release-artefacts
+          path: dist
 
-      - name: Install the Android SDK packages declared in gradle.properties
-        run: |
-          set -eu
-          property() { sed -n "s/^$1=//p" gradle.properties; }
-          sdkmanager=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
-          yes | "$sdkmanager" --licenses > /dev/null || true
-          IFS=',' read -ra packages <<< "$(property androidSdkPackages)"
-          "$sdkmanager" "${packages[@]}" "ndk;$(property ndkVersion)"
-
-      # The per-ABI cargo tasks run `rustup target add` themselves, so the ABI
-      # list only lives in gradle.properties.
-
-      - uses: gradle/actions/setup-gradle@v4
-
-      # fakeroot writes the .deb, rpmbuild the .rpm; jpackage needs both binaries.
-      - name: Install the Linux packaging helpers
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq fakeroot rpm
-
-      # Tests live in CI, which runs on every push. This job only produces the
-      # preview builds, so it skips them and saves a few minutes.
-      - name: Desktop package and preview APK
-        run: |
-          # createDistributable is listed explicitly: packageDeb only writes the
-          # .deb, it does not leave the app image the tarball is made from.
-          ./gradlew :composeApp:createDistributable \
-                    :composeApp:packageDeb :composeApp:packageRpm \
-                    :androidApp:assembleRelease \
-                    -PrustProfile=release -PpreviewSigning=true --no-daemon
-
-      - name: Collect artefacts
-        run: |
-          set -eu
-          sha=$(git rev-parse --short HEAD)
-          mkdir dist
-          cp androidApp/build/outputs/apk/release/androidApp-release.apk "dist/github-trend-$sha-android.apk"
-          cp composeApp/build/compose/binaries/main/deb/*.deb "dist/github-trend-$sha-linux.deb"
-          cp composeApp/build/compose/binaries/main/rpm/*.rpm "dist/github-trend-$sha-linux.rpm"
-          cp scripts/install.sh dist/install.sh
-          tar -czf "dist/github-trend-$sha-linux.tar.gz" \
-            -C composeApp/build/compose/binaries/main/app GithubTrend
-          ( cd dist && sha256sum ./* > SHA256SUMS )
-          ls -lh dist
-
-      # Keeps a visual of the real desktop build in the run, so a UI change can be
-      # reviewed without installing anything. Skiko falls back to software
-      # rendering under Xvfb.
-      - name: Screenshot the desktop app
-        run: |
-          set -eu
-          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb imagemagick fonts-dejavu-core xdotool sqlite3
-          Xvfb :99 -screen 0 1440x960x24 >/dev/null 2>&1 &
-          sleep 2
-          export DISPLAY=:99 XDG_DATA_HOME=/tmp/shot
-          mkdir -p /tmp/shot screenshot
-          app=./composeApp/build/compose/binaries/main/app/GithubTrend/bin/GithubTrend
-
-          # The detail sheet is opened on the first row; every other screen has a
-          # command-line switch, so no shot depends on a button coordinate.
-          shoot() {
-            $app >/tmp/app.log 2>&1 &
-            pid=$!
-            sleep 22
-            import -window root "screenshot/$1.png" || true
-            xdotool mousemove 760 250 click 1 || true
-            sleep 4
-            import -window root "screenshot/$2.png" || true
-            kill $pid 2>/dev/null || true
-            sleep 2
-          }
-
-          # Opens the app on a screen and photographs it, then closes it.
-          shot_at() {
-            local name=$1
-            shift
-            $app "$@" >/tmp/app.log 2>&1 &
-            pid=$!
-            sleep 22
-            import -window root "screenshot/$name.png" || true
-            kill $pid 2>/dev/null || true
-            sleep 2
-          }
-
-          shoot ui ui-sheet
-
-          # Second pass in dark mode. The theme is a stored preference, so seed
-          # it between the two launches rather than clicking through settings.
-          sqlite3 /tmp/shot/Github_Trend/github-trend.db \
-            "INSERT INTO preferences (id, data_json) VALUES (1, '{\"theme\":\"dark\"}') ON CONFLICT(id) DO UPDATE SET data_json = excluded.data_json;"
-          shoot ui-dark ui-dark-sheet
-
-          sqlite3 /tmp/shot/Github_Trend/github-trend.db \
-            "INSERT INTO preferences (id, data_json) VALUES (1, '{\"theme\":\"black\",\"accent\":\"#7C5CFF\"}') ON CONFLICT(id) DO UPDATE SET data_json = excluded.data_json;"
-          shoot ui-black ui-black-sheet
-
-          # Settings is a page; the theme editor and the log open over it.
-          shot_at ui-settings --settings
-          shot_at ui-theme-editor --theme
-          shot_at ui-log --log
-
-          # Run 5: compact density with avatars and the language bar off.
-          sqlite3 /tmp/shot/Github_Trend/github-trend.db \
-            "INSERT INTO preferences (id, data_json) VALUES (1, '{\"theme\":\"light\",\"density\":\"compact\",\"showAvatars\":false,\"showLanguageMix\":false}') ON CONFLICT(id) DO UPDATE SET data_json = excluded.data_json;"
-          $app >/tmp/app.log 2>&1 &
-          pid=$!
-          sleep 22
-          import -window root screenshot/ui-compact.png || true
-          kill $pid 2>/dev/null || true
-
-          ls -l screenshot/ || tail -30 /tmp/app.log
-
-      # Kept out of dist/ so the screenshot never ships as a release asset.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
           name: ui-screenshot
-          path: screenshot/*.png
-          if-no-files-found: warn
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: preview-artefacts
-          path: dist/*
+          path: screenshot
 
       - name: Publish pre-release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -eu
           sha=$(git rev-parse --short HEAD)
@@ -158,13 +52,13 @@ jobs:
           Linux desktop (checksum-checked, installs to ~/.local, adds a menu entry):
 
           \`\`\`
-          curl -fsSL https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/install.sh | bash
+          curl -fsSL https://github.com/$GH_REPO/releases/download/$tag/install.sh | bash
           \`\`\`
 
           Android, over adb:
 
           \`\`\`
-          curl -fsSL https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/install.sh -o install.sh
+          curl -fsSL https://github.com/$GH_REPO/releases/download/$tag/install.sh -o install.sh
           bash install.sh --platform android
           \`\`\`
 
@@ -194,8 +88,6 @@ jobs:
 
       # Stable download URL for the README: /releases/download/preview/install.sh
       - name: Republish under the rolling preview tag
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -eu
           sha=$(git rev-parse --short HEAD)

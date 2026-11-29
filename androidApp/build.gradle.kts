@@ -153,6 +153,20 @@ android {
 
     tasks.named("preBuild") { dependsOn(copyAndroidRustLibs) }
 
+    signingConfigs {
+        // Only declared when the release workflow decodes its keystore, so a
+        // local `assembleRelease` keeps producing an unsigned APK.
+        val keystore = providers.gradleProperty("keystoreFile").orNull
+        if (keystore != null) {
+            create("release") {
+                storeFile = file(keystore)
+                storePassword = providers.gradleProperty("keystorePassword").orNull
+                keyAlias = providers.gradleProperty("keyAlias").orNull
+                keyPassword = providers.gradleProperty("keyPassword").orNull
+            }
+        }
+    }
+
     buildTypes {
         getByName("release") {
             isMinifyEnabled = false
@@ -160,6 +174,8 @@ android {
             // opt-in so a real release build can never pick the debug key.
             if (providers.gradleProperty("previewSigning").isPresent) {
                 signingConfig = signingConfigs.getByName("debug")
+            } else if (providers.gradleProperty("keystoreFile").isPresent) {
+                signingConfig = signingConfigs.getByName("release")
             }
         }
     }

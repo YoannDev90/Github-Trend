@@ -1,0 +1,203 @@
+name: Package
+
+# Builds what a release ships, and nothing else: desktop packages, the Android
+# APK, the installer and the CI screenshots, left as workflow artefacts. The
+# caller decides the tag, the notes and whether it is a pre-release, so preview
+# and release runs cannot drift apart.
+on:
+  workflow_call:
+    inputs:
+      label:
+        description: "What the files are named after: `sha` for the short commit, or a version such as 3.0.0"
+        type: string
+        default: sha
+      android:
+        description: "APK signing: keystore (release secrets, falls back to debug with a warning), debug, or none"
+        type: string
+        default: keystore
+      screenshots:
+        description: "Photograph the desktop build, for the release notes"
+        type: boolean
+        default: true
+    secrets:
+      KEYSTORE_BASE64:
+        description: "base64 of the release keystore; without it the APK is debug-signed"
+        required: false
+      KEYSTORE_PASSWORD:
+        required: false
+      KEY_ALIAS:
+        required: false
+      KEY_PASSWORD:
+        required: false
+
+jobs:
+  package:
+    name: Build the artefacts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install the Android SDK packages declared in gradle.properties
+        run: |
+          set -eu
+          property() { sed -n "s/^$1=//p" gradle.properties; }
+          sdkmanager=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
+          yes | "$sdkmanager" --licenses > /dev/null || true
+          IFS=',' read -ra packages <<< "$(property androidSdkPackages)"
+          "$sdkmanager" "${packages[@]}" "ndk;$(property ndkVersion)"
+
+      # The per-ABI cargo tasks run `rustup target add` themselves, so the ABI
+      # list only lives in gradle.properties.
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # fakeroot writes the .deb, rpmbuild the .rpm; jpackage needs both binaries.
+      - name: Install the Linux packaging helpers
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fakeroot rpm
+
+      # A secret cannot be tested in `if:`, so the step always runs and does
+      # nothing when the repository has no keystore.
+      - name: Decode the release keystore
+        if: inputs.android == 'keystore'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          set -eu
+          if [ -z "${KEYSTORE_BASE64:-}" ]; then
+            echo "no release keystore in the repository secrets"
+            exit 0
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          test -s "$RUNNER_TEMP/release.jks"
+
+      # Tests live in CI, which runs on every push. This job only produces the
+      # artefacts, so it skips them and saves a few minutes.
+      - name: Desktop package and APK
+        env:
+          ANDROID_SIGNING: ${{ inputs.android }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -eu
+          signing=""
+          case "$ANDROID_SIGNING" in
+            keystore)
+              if [ -s "$RUNNER_TEMP/release.jks" ]; then
+                signing="-PkeystoreFile=$RUNNER_TEMP/release.jks -PkeystorePassword=$KEYSTORE_PASSWORD -PkeyAlias=$KEY_ALIAS -PkeyPassword=$KEY_PASSWORD"
+              else
+                echo "::warning::no release keystore in the repository secrets: the APK is debug-signed"
+                signing="-PpreviewSigning=true"
+              fi
+              ;;
+            debug) signing="-PpreviewSigning=true" ;;
+            none) ;;
+            *) echo "::error::android must be keystore, debug or none"; exit 1 ;;
+          esac
+          # createDistributable is listed explicitly: packageDeb only writes the
+          # .deb, it does not leave the app image the tarball is made from.
+          # shellcheck disable=SC2086 # signing holds several -P flags
+          ./gradlew :composeApp:createDistributable \
+                    :composeApp:packageDeb :composeApp:packageRpm \
+                    :androidApp:assembleRelease \
+                    -PrustProfile=release $signing --no-daemon
+
+      - name: Collect artefacts
+        run: |
+          set -eu
+          label="${{ inputs.label }}"
+          if [ "$label" = sha ]; then label=$(git rev-parse --short HEAD); fi
+          mkdir dist
+          cp androidApp/build/outputs/apk/release/*.apk "dist/github-trend-$label-android.apk"
+          cp composeApp/build/compose/binaries/main/deb/*.deb "dist/github-trend-$label-linux.deb"
+          cp composeApp/build/compose/binaries/main/rpm/*.rpm "dist/github-trend-$label-linux.rpm"
+          cp scripts/install.sh dist/install.sh
+          tar -czf "dist/github-trend-$label-linux.tar.gz" \
+            -C composeApp/build/compose/binaries/main/app GithubTrend
+          ( cd dist && sha256sum ./* > SHA256SUMS )
+          ls -lh dist
+
+      # Keeps a visual of the real desktop build, so a UI change can be reviewed
+      # without installing anything. Skiko falls back to software rendering under
+      # Xvfb.
+      - name: Screenshot the desktop app
+        if: inputs.screenshots
+        run: |
+          set -eu
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb imagemagick fonts-dejavu-core xdotool sqlite3
+          Xvfb :99 -screen 0 1440x960x24 >/dev/null 2>&1 &
+          sleep 2
+          export DISPLAY=:99 XDG_DATA_HOME=/tmp/shot
+          mkdir -p /tmp/shot screenshot
+          app=./composeApp/build/compose/binaries/main/app/GithubTrend/bin/GithubTrend
+
+          # The detail sheet is opened on the first row; every other screen has a
+          # command-line switch, so no shot depends on a button coordinate.
+          shoot() {
+            $app >/tmp/app.log 2>&1 &
+            pid=$!
+            sleep 22
+            import -window root "screenshot/$1.png" || true
+            xdotool mousemove 760 250 click 1 || true
+            sleep 4
+            import -window root "screenshot/$2.png" || true
+            kill $pid 2>/dev/null || true
+            sleep 2
+          }
+
+          # Opens the app on a screen and photographs it, then closes it.
+          shot_at() {
+            local name=$1
+            shift
+            $app "$@" >/tmp/app.log 2>&1 &
+            pid=$!
+            sleep 22
+            import -window root "screenshot/$name.png" || true
+            kill $pid 2>/dev/null || true
+            sleep 2
+          }
+
+          shoot ui ui-sheet
+
+          # Second pass in dark mode. The theme is a stored preference, so seed
+          # it between the two launches rather than clicking through settings.
+          sqlite3 /tmp/shot/Github_Trend/github-trend.db \
+            "INSERT INTO preferences (id, data_json) VALUES (1, '{\"theme\":\"dark\"}') ON CONFLICT(id) DO UPDATE SET data_json = excluded.data_json;"
+          shoot ui-dark ui-dark-sheet
+
+          sqlite3 /tmp/shot/Github_Trend/github-trend.db \
+            "INSERT INTO preferences (id, data_json) VALUES (1, '{\"theme\":\"black\",\"accent\":\"#7C5CFF\"}') ON CONFLICT(id) DO UPDATE SET data_json = excluded.data_json;"
+          shoot ui-black ui-black-sheet
+
+          # Settings is a page; the theme editor and the log open over it.
+          shot_at ui-settings --settings
+          shot_at ui-theme-editor --theme
+          shot_at ui-log --log
+
+          # Run 5: compact density with avatars and the language bar off.
+          sqlite3 /tmp/shot/Github_Trend/github-trend.db \
+            "INSERT INTO preferences (id, data_json) VALUES (1, '{\"theme\":\"light\",\"density\":\"compact\",\"showAvatars\":false,\"showLanguageMix\":false}') ON CONFLICT(id) DO UPDATE SET data_json = excluded.data_json;"
+          $app >/tmp/app.log 2>&1 &
+          pid=$!
+          sleep 22
+          import -window root screenshot/ui-compact.png || true
+          kill $pid 2>/dev/null || true
+
+          ls -l screenshot/ || tail -30 /tmp/app.log
+
+      # Kept out of dist/ so the screenshot never ships as a release asset.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ui-screenshot
+          path: screenshot/*.png
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-artefacts
+          path: dist/*

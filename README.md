@@ -51,26 +51,29 @@ verifies it against the release's `SHA256SUMS`, then installs it:
 ```bash
 # Linux desktop: unpacks to ~/.local/opt/GithubTrend, adds ~/.local/bin/github-trend
 # and a menu entry
-curl -fsSL https://github.com/YoannDev90/Github-Trend/releases/download/preview/install.sh | bash
+curl -fsSL https://github.com/YoannDev90/Github-Trend/releases/latest/download/install.sh | bash
 
 # Android, over adb (USB debugging on)
-curl -fsSL https://github.com/YoannDev90/Github-Trend/releases/download/preview/install.sh -o install.sh
+curl -fsSL https://github.com/YoannDev90/Github-Trend/releases/latest/download/install.sh -o install.sh
 bash install.sh --platform android
 
 # remove it again (the data folder in ~/.local/share/Github_Trend stays)
-curl -fsSL https://github.com/YoannDev90/Github-Trend/releases/download/preview/install.sh | bash -s -- --uninstall
+curl -fsSL https://github.com/YoannDev90/Github-Trend/releases/latest/download/install.sh | bash -s -- --uninstall
 ```
 
-`preview` is a rolling tag republished on every build, so those URLs keep
-working. To pin a specific build, add `--version preview-4` (or any `preview-N`
-tag); `--help` lists the rest. On Arch, Fedora and anything that is not Debian,
-add `--with-deps`: the script inspects `ldd`, maps what is missing to packages
-for pacman/apt/dnf/zypper and installs them, which is what normally makes the
-first launch fail (`libasound.so.2`, `libGL.so.1`).
+`releases/latest` always points at the newest versioned release, so those URLs
+keep working across upgrades. To pin a specific build, add `--version v2.0.1`
+(or any tag); `--help` lists the rest. Hand-made test builds live under
+`preview-N` tags and are published as pre-releases, which `latest` ignores.
 
-Prefer a file? Grab it from the same tag: `github-trend-<sha>-linux.deb`,
-`github-trend-<sha>-linux.rpm` (Fedora, openSUSE), `github-trend-<sha>-linux.tar.gz`,
-`github-trend-<sha>-android.apk`.
+On Arch, Fedora and anything that is not Debian, add `--with-deps`: the script
+inspects `ldd`, maps what is missing to packages for pacman/apt/dnf/zypper and
+installs them, which is what normally makes the first launch fail
+(`libasound.so.2`, `libGL.so.1`).
+
+Prefer a file? Grab it from the same tag: `github-trend-<version>-linux.deb`,
+`github-trend-<version>-linux.rpm` (Fedora, openSUSE),
+`github-trend-<version>-linux.tar.gz`, `github-trend-<version>-android.apk`.
 
 From a checkout, the same script installs a local build:
 

@@ -1,0 +1,115 @@
+name: Release
+
+# Cuts a versioned release: the tag, the notes and the artefacts all come from
+# one run, so the published files are the ones that were built for that tag.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, without the `v` (must match core/Cargo.toml)"
+        type: string
+        required: true
+      draft:
+        description: "Keep it a draft instead of publishing"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    name: Package
+    uses: ./.github/workflows/package.yml
+    with:
+      label: ${{ inputs.version }}
+      android: keystore
+      screenshots: true
+    secrets: inherit
+
+  publish:
+    name: Publish v${{ inputs.version }}
+    needs: package
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # The version in core/Cargo.toml names the APK, the .deb and the window
+      # title; a mismatch would publish a build that calls itself something else.
+      - name: Check the declared version
+        run: |
+          set -eu
+          declared=$(sed -n 's/^version = "\(.*\)"$/\1/p' core/Cargo.toml | head -1)
+          if [ "$declared" != "$VERSION" ]; then
+            echo "::error::core/Cargo.toml says $declared, the run asked for $VERSION"
+            exit 1
+          fi
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-artefacts
+          path: dist
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ui-screenshot
+          path: screenshot
+
+      - name: Publish
+        env:
+          DRAFT: ${{ inputs.draft }}
+        run: |
+          set -eu
+          tag="v$VERSION"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "::error::release $tag already exists"
+            exit 1
+          fi
+          cat > notes.md <<EOF
+          GitHub Trend $VERSION — the Rust core and Compose Multiplatform rewrite.
+
+          Same data folder and SQLite schema as the 2.x releases, so the caches,
+          the starred list and the preferences carry over.
+
+          ## Install
+
+          Linux desktop (checksum-checked, installs to ~/.local, adds a menu entry):
+
+          \`\`\`
+          curl -fsSL https://github.com/$GH_REPO/releases/download/$tag/install.sh | bash
+          \`\`\`
+
+          Android, over adb:
+
+          \`\`\`
+          curl -fsSL https://github.com/$GH_REPO/releases/download/$tag/install.sh -o install.sh
+          bash install.sh --platform android
+          \`\`\`
+
+          Both accept \`--uninstall\`, \`--with-deps\` (installs the missing
+          system libraries with pacman/apt/dnf/zypper) and \`--help\`.
+
+          Or grab a file directly:
+
+          - \`github-trend-$VERSION-android.apk\` — sideload it (arm64-v8a, x86_64).
+          - \`github-trend-$VERSION-linux.deb\` — \`sudo dpkg -i\`.
+          - \`github-trend-$VERSION-linux.rpm\` — \`sudo rpm -i\` (Fedora, openSUSE).
+          - \`github-trend-$VERSION-linux.tar.gz\` — untar and run
+            \`GithubTrend/bin/GithubTrend\`.
+
+          Checksums are in \`SHA256SUMS\`, and \`ui.png\` is a screenshot of the
+          desktop build this release was cut from. Known gaps: the desktop
+          packages are unsigned, and iOS is not wired at all.
+          EOF
+          flags=""
+          if [ "$DRAFT" = true ]; then flags="--draft"; fi
+          gh release create "$tag" dist/* \
+            --target "$GITHUB_SHA" \
+            --title "v$VERSION" \
+            --notes-file notes.md $flags
+          gh release upload "$tag" screenshot/ui.png --clobber
+          gh release view "$tag" --json url --jq .url
