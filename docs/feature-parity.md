@@ -5,11 +5,11 @@ README.
 
 | | Ancien | Nouveau |
 |---|---|---|
-| Référence | `origin/main` @ `229ea88` | branche `feat/rust-core-compose-multiplatform` @ `3d6e424` |
+| Référence | `origin/main` @ `229ea88` | branche `feat/rust-core-compose-multiplatform` @ `b2d0bfa` |
 | UI | C# / .NET 8 + Avalonia 11, MVVM | Kotlin / Compose Multiplatform |
 | Cœur | C# dans le projet `Github-Trend.Core` | Rust (`core/gh-trend-core`) exposé par UniFFI 0.33 |
 | Volume | ~11 200 lignes `.cs` + `.axaml` | ~19 100 lignes Rust, ~9 000 lignes Kotlin (dont 3 672 de bindings générés) |
-| Tests | aucun projet de test | 61 tests Rust, 6 fichiers de tests Kotlin (desktop) |
+| Tests | aucun projet de test | 69 tests Rust, 6 fichiers de tests Kotlin (desktop) |
 
 Légende : ✅ parité · ⭐ mieux qu'avant · ⚠️ partiel ou différent · ❌ absent
 
@@ -45,7 +45,7 @@ Légende : ✅ parité · ⭐ mieux qu'avant · ⚠️ partiel ou différent · 
 
 | Élément | Ancien | Nouveau | État |
 |---|---|---|---|
-| Bannière OpenGraph | oui, avec réglage on/off | ❌ le champ `bannerUrl` existe encore dans le modèle mais aucun écran ne l'affiche | ❌ |
+| Bannière OpenGraph | oui, avec réglage on/off | oui, en tête de la fiche, avec le même réglage | ✅ |
 | Description | oui | oui | ✅ |
 | Topics | oui, avec réglage on/off | oui, toujours affichés (pas de réglage) | ⚠️ |
 | Langage + couleur | oui | oui | ✅ |
@@ -74,7 +74,7 @@ Légende : ✅ parité · ⭐ mieux qu'avant · ⚠️ partiel ou différent · 
 | Dépôt archivé | ❌ | oui (pastille) | ⭐ |
 | Répartition des langages | ❌ | barre empilée + légende à deux colonnes (% et octets) | ⭐ |
 | Topics | dans la carte | dans la fiche | ✅ |
-| Page d'accueil du projet | récupérée (`homepageUrl`) | récupérée mais non affichée | ⚠️ |
+| Page d'accueil du projet | récupérée (`homepageUrl`) | lien affiché quand GitHub en renseigne une | ✅ |
 
 ## 5. Actions GitHub
 
@@ -85,7 +85,7 @@ Légende : ✅ parité · ⭐ mieux qu'avant · ⚠️ partiel ou différent · 
 | Veiller / dé-veiller | GraphQL, avec confirmation optionnelle | REST, sans confirmation | ⚠️ |
 | Enregistrer dans une liste d'étoiles GitHub | oui : lecture des listes, création à la volée | ❌ | ❌ |
 | Masquer un dépôt | oui | oui | ✅ |
-| Voir les dépôts masqués | oui, fenêtre listant les dépôts | seulement un compteur | ⚠️ |
+| Voir les dépôts masqués | oui, fenêtre listant les dépôts | fenêtre : restaurer un dépôt ou tout restaurer | ✅ |
 | Tout restaurer | oui | oui | ✅ |
 | État étoilé / veillé par dépôt | oui | oui, chargé par lots | ✅ |
 
@@ -111,12 +111,12 @@ Légende : ✅ parité · ⭐ mieux qu'avant · ⚠️ partiel ou différent · 
 | Couleur d'accent | ❌ | oui, avec normalisation de la valeur | ⭐ |
 | Éditeur de thème | ❌ | oui, avec aperçu et réinitialisation | ⭐ |
 | Langue de l'interface | EN / FR (`resx`) | EN / FR (`composeResources`) | ✅ |
-| Afficher les bannières | oui | ❌ | ❌ |
+| Afficher les bannières | oui | oui | ✅ |
 | Afficher les topics | oui | ❌ | ❌ |
 | Afficher les avatars | ❌ | oui | ⭐ |
 | Afficher le mix de langages | ❌ | oui | ⭐ |
-| Période par défaut | page dédiée avec statistiques | ❌ (dernière période utilisée) | ⚠️ |
-| Confirmations avant déstar / déveiller | oui, réglables | ❌ | ❌ |
+| Période par défaut | page dédiée avec statistiques | « Se souvenir de la période » : rouverte sur le dernier choix, sans statistiques | ⚠️ |
+| Confirmations avant déstar / déveiller | oui, réglables | oui, réglables | ✅ |
 | Limite d'enrichissement | ❌ (20 en dur) | réglable | ⭐ |
 | TTL des caches | en dur dans `appsettings.json` | réglable dans l'UI | ⭐ |
 | Délai d'expiration / tentatives réseau | en dur | réglable | ⭐ |
@@ -138,23 +138,23 @@ Légende : ✅ parité · ⭐ mieux qu'avant · ⚠️ partiel ou différent · 
 
 | Fonction | Ancien | Nouveau | État |
 |---|---|---|---|
-| Consultation des logs | page dédiée, liste | fenêtre de suivi en direct, défilement auto | ⚠️ |
-| Filtre par niveau | oui (TRC → FTL) | ❌ (niveau réglable à la source) | ⚠️ |
-| Copier une entrée / tout copier | oui (Ctrl+C, boutons) | ❌ | ❌ |
-| Supprimer le journal courant / tous | oui | ❌ | ❌ |
+| Consultation des logs | page dédiée, liste | fenêtre de suivi en direct, monospace, défilement auto | ⭐ |
+| Filtre par niveau | oui (TRC → FTL) | oui (tous / error / warn / info / debug / trace) | ✅ |
+| Copier une entrée / tout copier | oui (Ctrl+C, boutons) | bouton « Copier » (presse-papiers système) | ✅ |
+| Supprimer le journal courant / tous | oui | « Vider ce fichier » / « Vider tous les fichiers », avec confirmation ; le fichier courant est tronqué pour que l'écriture continue | ✅ |
 | Recharger | oui | automatique (sondage 3 s) | ✅ |
 | Chemin du fichier affiché | oui | oui | ✅ |
-| Raccourcis clavier | Ctrl+F, Ctrl+R, Échap, Ctrl+C | ❌ | ❌ |
+| Raccourcis clavier | Ctrl+F, Ctrl+R, Échap, Ctrl+C | Ctrl+F (recherche), Ctrl+R (rafraîchir), Échap (fermer / vider la recherche) | ⚠️ |
 
 ## 10. Sauvegarde et à propos
 
 | Fonction | Ancien | Nouveau | État |
 |---|---|---|---|
-| Export des préférences en JSON | oui | ❌ | ❌ |
-| Import / restauration | oui | ❌ | ❌ |
+| Export des préférences en JSON | oui | oui (fichier choisi par l'utilisateur) | ✅ |
+| Import / restauration | oui | oui | ✅ |
 | Version affichée | oui | oui | ✅ |
-| OS / architecture / runtime | oui | ❌ | ⚠️ |
-| Liens (auteur, dépôt, issues, releases) | oui | ❌ | ⚠️ |
+| OS / architecture / runtime | oui | oui (JVM sur bureau, version Android sur mobile) | ✅ |
+| Liens (auteur, dépôt, issues, releases) | oui | dépôt, issues, releases | ✅ |
 | Chemins (base, dossier de données) | ❌ | oui | ⭐ |
 
 ## 11. Distribution
@@ -181,7 +181,7 @@ Légende : ✅ parité · ⭐ mieux qu'avant · ⚠️ partiel ou différent · 
 | Base de données | SQLite (SQLitePCLRaw) | SQLite (rusqlite) | ✅ |
 | Requêtes GraphQL | fichiers `.graphql` + chargeur | requêtes construites en Rust, alias par lot | ⚠️ |
 | Politique réseau | retry + jitter + veille de quota (`X-RateLimit`, `Retry-After`) | retry + backoff, lecture des en-têtes de quota pour les logs | ✅ |
-| Tests automatisés | ❌ | 61 tests Rust, 6 fichiers Kotlin | ⭐ |
+| Tests automatisés | ❌ | 69 tests Rust, 6 fichiers Kotlin | ⭐ |
 | CI | build + release | build + tests + données de langages + préversion avec captures | ⭐ |
 | Dépendances vulnérables | a déjà nécessité une montée de SQLitePCLRaw | auditées par `cargo`/Gradle | ⭐ |
 
@@ -190,24 +190,15 @@ Légende : ✅ parité · ⭐ mieux qu'avant · ⚠️ partiel ou différent · 
 1. **Listes d'étoiles GitHub** — la seule fonction entièrement perdue qui n'a pas
    d'équivalent ailleurs. Elle demande une mutation GraphQL et une petite boîte de
    dialogue ; tout le reste de l'outillage GraphQL existe déjà côté Rust.
-2. **Sauvegarde / restauration des préférences** — un export JSON de la ligne
-   `preferences` suffit, sans toucher aux jetons.
-3. **Journal** : filtre par niveau et copie. Le fichier est déjà lu en entier
-   (`log_tail`), il manque le filtrage et un bouton copier.
-4. **Confirmations avant déstar / déveiller** — deux booléens de préférence et
-   une boîte de dialogue.
-5. **Bannières OpenGraph** — le champ `bannerUrl` est encore calculé et
-   téléchargé dans le modèle : soit on l'affiche avec un réglage, soit on le
-   supprime pour ne pas payer un champ mort.
-6. **Compteur d'images du cache** — affiche toujours 0 ; le brancher sur le cache
+2. **Compteur d'images du cache** — affiche toujours 0 ; le brancher sur le cache
    de Coil ou retirer la ligne.
-7. **Page « À propos »** : version, OS, architecture et liens du projet.
-8. **Raccourcis clavier** : Ctrl+F (recherche), Ctrl+R (rafraîchir), Échap
-   (vider la recherche), Ctrl+C dans les logs.
-9. **Empaquetage** : RPM et AppImage d'abord (déjà couverts par `jpackage`),
+3. **Nombre total de contributeurs** — la donnée est dans la réponse GraphQL,
+   seul l'affichage manque.
+4. **Réglage « afficher les topics »** — les topics sont toujours affichés ; il
+   manque le booléen de préférence.
+5. **Ctrl+C dans le journal** — le bouton « Copier » existe, pas le raccourci.
+6. **Empaquetage** : RPM et AppImage d'abord (déjà couverts par `jpackage`),
    Windows ensuite.
-10. **Détail** : afficher la page d'accueil du projet et le nombre total de
-    contributeurs, tous deux déjà dans les données.
 
 ## 14. Ce que le nouveau client apporte
 
@@ -215,7 +206,7 @@ Légende : ✅ parité · ⭐ mieux qu'avant · ⚠️ partiel ou différent · 
   largeur, densité compacte, thème noir et accent personnalisable.
 - Lecture hors ligne assumée : la liste apparaît immédiatement, avec une
   pastille qui dit d'où viennent les données.
-- Un seul cœur Rust testé (61 tests) partagé par le bureau et Android, au lieu de
+- Un seul cœur Rust testé (69 tests) partagé par le bureau et Android, au lieu de
   deux chemins C# non testés.
 - Réglages là où l'ancien avait des constantes : TTL, délais réseau, nombre de
   tentatives, taille des lots GraphQL, niveau de journal.
