@@ -45,10 +45,16 @@ Gotchas learned the hard way:
 - `createDistributable` can report up-to-date while the packaged
   `lib/app/resources/libgh_trend_core.so` is stale. `rm -rf
   composeApp/build/compose/binaries` before re-packaging when Rust changed.
-- Escape can close the settings dialog together with the theme editor, so each
-  dialog capture gets its own app run in the workflow.
-- The settings dialog is taller than the window; anything below "Detail
-  enrichment" needs the wheel scroll (6 ticks ≈ 460 px).
+- The supply image can change between sessions: check `which cargo java` first
+  and reinstall what vanished (`apt-get install -y openjdk-21-jdk-headless xvfb
+  xdotool imagemagick sqlite3`, plus `rustup-init` for Rust — Debian's rustc
+  1.85 is too old for the locked dependencies).
+- Coordinates, window 1240x830 inside a 1440x960 screen: gear at (1255, 94),
+  "Edit theme…" at (160, 268), "View the log" at (727, 353). Settings is a full
+  page now, so nothing needs scrolling to be captured.
+- The trending endpoint occasionally answers with an empty array; the core logs
+  that at warn. An empty screen with `count=0` at info was a silent failure
+  before.
 
 ## Logging
 

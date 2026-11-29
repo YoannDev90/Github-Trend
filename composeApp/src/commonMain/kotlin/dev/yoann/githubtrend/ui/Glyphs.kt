@@ -196,3 +196,34 @@ fun GlyphGear(tint: Color, modifier: Modifier = Modifier.size(16.dp)) {
         }
     }
 }
+
+/** A left arrow, for leaving a page rather than closing a dialog. */
+@Composable
+fun GlyphBack(tint: Color, modifier: Modifier = Modifier.size(16.dp)) {
+    Canvas(modifier) {
+        val stroke = size.minDimension * 0.1f
+        val inset = size.minDimension * 0.22f
+        val middle = size.height / 2f
+        drawLine(
+            tint,
+            start = Offset(inset, middle),
+            end = Offset(size.width - inset, middle),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            tint,
+            start = Offset(inset, middle),
+            end = Offset(size.width * 0.42f, size.height * 0.22f),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            tint,
+            start = Offset(inset, middle),
+            end = Offset(size.width * 0.42f, size.height * 0.78f),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round,
+        )
+    }
+}

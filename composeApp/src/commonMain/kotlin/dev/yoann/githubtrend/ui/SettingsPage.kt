@@ -1,14 +1,21 @@
 package dev.yoann.githubtrend.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -28,9 +35,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import dev.yoann.githubtrend.core.CacheStats
 import dev.yoann.githubtrend.core.CacheTable
 import dev.yoann.githubtrend.core.CoreInfo
@@ -39,6 +48,7 @@ import dev.yoann.githubtrend.resources.Res
 import dev.yoann.githubtrend.resources.about
 import dev.yoann.githubtrend.resources.appearance
 import dev.yoann.githubtrend.resources.auto_refresh
+import dev.yoann.githubtrend.resources.back
 import dev.yoann.githubtrend.resources.cache
 import dev.yoann.githubtrend.resources.cache_colors
 import dev.yoann.githubtrend.resources.cache_details
@@ -47,7 +57,6 @@ import dev.yoann.githubtrend.resources.cache_size
 import dev.yoann.githubtrend.resources.cache_trending
 import dev.yoann.githubtrend.resources.cache_ttl
 import dev.yoann.githubtrend.resources.clear
-import dev.yoann.githubtrend.resources.close
 import dev.yoann.githubtrend.resources.data_dir
 import dev.yoann.githubtrend.resources.database_label
 import dev.yoann.githubtrend.resources.density
@@ -87,14 +96,21 @@ private val timeouts = listOf(10u, 20u, 45u, 60u)
 private val retries = listOf(0u, 1u, 2u, 3u)
 private val levels = listOf("error", "warn", "info", "debug", "trace")
 
+/** Below this width the sections stack; above it they pair up. */
+private val twoColumnWidth = 980.dp
+
+internal fun settingsColumnCount(width: Dp): Int = if (width >= twoColumnWidth) 2 else 1
+
 /**
- * Everything the core can be tuned to, in one place.
+ * Settings as a page, not an overlay.
  *
- * Edits go out as a whole [Preferences] copy: the core validates the result and
- * answers with what it actually stored, which the store then displays.
+ * The dialog had to scroll inside a 520 dp box, which made a dozen sections feel
+ * cramped and hid half of them. A page uses the window: two columns of cards
+ * when there is room, a single centred column on narrower windows, and the back
+ * arrow in the header instead of a Close link.
  */
 @Composable
-fun SettingsDialog(
+fun SettingsPage(
     prefs: Preferences,
     stats: CacheStats?,
     info: CoreInfo?,
@@ -102,7 +118,7 @@ fun SettingsDialog(
     onChange: (Preferences) -> Unit,
     onClearCache: (CacheTable) -> Unit,
     logTail: suspend (Int) -> String,
-    onClose: () -> Unit,
+    onBack: () -> Unit,
 ) {
     var showThemeEditor by remember { mutableStateOf(false) }
     var showLog by remember { mutableStateOf(false) }
@@ -115,7 +131,6 @@ fun SettingsDialog(
             onClose = { showThemeEditor = false },
         )
     }
-
     if (showLog) {
         LogViewerDialog(
             path = info?.logFile.orEmpty(),
@@ -124,50 +139,69 @@ fun SettingsDialog(
         )
     }
 
-    Dialog(onDismissRequest = onClose) {
-        Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 3.dp,
-        ) {
-            Column(
-                Modifier.fillMaxWidth(0.94f).widthIn(max = 520.dp).heightIn(max = 740.dp)
-                    .padding(22.dp)
+    val appearance: @Composable () -> Unit = {
+        SettingsCard(stringResource(Res.string.appearance)) {
+            AppearanceBody(prefs, onChange) { showThemeEditor = true }
+        }
+    }
+    val feed: @Composable () -> Unit = {
+        SettingsCard(stringResource(Res.string.feed_section)) {
+            FeedBody(prefs, onChange)
+        }
+    }
+    val logs: @Composable () -> Unit = {
+        SettingsCard(stringResource(Res.string.logs)) {
+            LogBody(prefs, info, onChange) { showLog = true }
+        }
+    }
+    val cache: @Composable () -> Unit = {
+        SettingsCard(stringResource(Res.string.cache)) {
+            CacheBody(prefs, stats, onChange, onClearCache)
+        }
+    }
+    val network: @Composable () -> Unit = {
+        SettingsCard(stringResource(Res.string.network)) {
+            NetworkBody(prefs, onChange)
+        }
+    }
+    val about: @Composable () -> Unit = {
+        SettingsCard(stringResource(Res.string.about)) {
+            AboutBody(info, appVersion)
+        }
+    }
+
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        SettingsHeader(appVersion, onBack)
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val columns = settingsColumnCount(maxWidth)
+            val scroll = rememberScrollState()
+
+            Row(
+                Modifier.fillMaxSize().verticalScroll(scroll)
+                    .padding(horizontal = 24.dp, vertical = 20.dp),
+                horizontalArrangement = Arrangement.Center,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        stringResource(Res.string.settings),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(onClick = onClose) {
-                        Text(stringResource(Res.string.close), style = MaterialTheme.typography.labelSmall)
+                if (columns == 1) {
+                    Column(
+                        Modifier.widthIn(max = 720.dp).fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        appearance(); feed(); logs(); cache(); network(); about()
                     }
-                }
-
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    AppearanceSection(prefs, onChange) { showThemeEditor = true }
-                    FeedSection(prefs, onChange)
-                    LogSection(prefs, info, onChange) { showLog = true }
-                    CacheSection(prefs, stats, onChange, onClearCache)
-                    NetworkSection(prefs, onChange)
-
-                    HorizontalDivider(Modifier.padding(vertical = 14.dp))
-
-                    SectionTitle(stringResource(Res.string.about))
-                    Text(
-                        stringResource(Res.string.version, appVersion),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    SectionTitle(stringResource(Res.string.paths))
-                    info?.let { paths ->
-                        MonoLine(stringResource(Res.string.database_label), paths.databasePath)
-                        MonoLine(stringResource(Res.string.data_dir), paths.dataDir)
+                } else {
+                    Row(
+                        Modifier.widthIn(max = 1120.dp).fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            appearance(); feed(); network()
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            logs(); cache(); about()
+                        }
                     }
-                    Spacer(Modifier.height(8.dp))
                 }
             }
         }
@@ -175,12 +209,66 @@ fun SettingsDialog(
 }
 
 @Composable
-private fun AppearanceSection(
+private fun SettingsHeader(appVersion: String, onBack: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 18.dp, end = 22.dp, top = 14.dp, bottom = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(34.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .clickable(onClick = onBack),
+            contentAlignment = Alignment.Center,
+        ) {
+            GlyphBack(MaterialTheme.colorScheme.onSurface, Modifier.size(17.dp))
+        }
+        Spacer(Modifier.width(14.dp))
+        Column {
+            Text(
+                stringResource(Res.string.settings),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                stringResource(Res.string.version, appVersion),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.weight(1f))
+        TextButton(onClick = onBack) {
+            Text(stringResource(Res.string.back), style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}
+
+/// One block of settings: a titled card, so the page reads as a set of groups.
+@Composable
+private fun SettingsCard(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(14.dp))
+            content()
+        }
+    }
+}
+
+@Composable
+private fun AppearanceBody(
     prefs: Preferences,
     onChange: (Preferences) -> Unit,
     onEditTheme: () -> Unit,
 ) {
-    SectionTitle(stringResource(Res.string.appearance))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         ChoiceChip(prefs.theme == "system", stringResource(Res.string.theme_system)) {
             onChange(prefs.copy(theme = "system"))
@@ -217,6 +305,7 @@ private fun AppearanceSection(
             onChange(prefs.copy(density = "compact"))
         }
     }
+    Spacer(Modifier.height(12.dp))
     SwitchRow(
         label = stringResource(Res.string.show_avatars),
         checked = prefs.showAvatars,
@@ -230,8 +319,7 @@ private fun AppearanceSection(
 }
 
 @Composable
-private fun FeedSection(prefs: Preferences, onChange: (Preferences) -> Unit) {
-    SectionTitle(stringResource(Res.string.feed_section))
+private fun FeedBody(prefs: Preferences, onChange: (Preferences) -> Unit) {
     SwitchRow(
         label = stringResource(Res.string.auto_refresh),
         checked = prefs.autoRefresh,
@@ -250,8 +338,7 @@ private fun FeedSection(prefs: Preferences, onChange: (Preferences) -> Unit) {
         checked = prefs.rememberPeriod,
         onChange = { onChange(prefs.copy(rememberPeriod = it)) },
     )
-    Spacer(Modifier.height(10.dp))
-    SectionTitle(stringResource(Res.string.enrichment))
+    SubLabel(stringResource(Res.string.enrichment))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         enrichmentSteps.forEach { step ->
             val label = if (step == 0u) stringResource(Res.string.off) else step.toString()
@@ -268,21 +355,47 @@ private fun FeedSection(prefs: Preferences, onChange: (Preferences) -> Unit) {
 }
 
 @Composable
-private fun CacheSection(
+private fun LogBody(
+    prefs: Preferences,
+    info: CoreInfo?,
+    onChange: (Preferences) -> Unit,
+    onViewLog: () -> Unit,
+) {
+    SubLabel(stringResource(Res.string.log_level))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        levels.forEach { level ->
+            ChoiceChip(prefs.logLevel == level, level) {
+                onChange(prefs.copy(logLevel = level))
+            }
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+    SubLabel(stringResource(Res.string.logs))
+    Text(
+        info?.logFile?.takeIf { it.isNotBlank() } ?: "—",
+        style = MaterialTheme.typography.labelSmall,
+        fontFamily = FontFamily.Monospace,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Spacer(Modifier.height(8.dp))
+    TextButton(
+        onClick = onViewLog,
+        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
+    ) {
+        Text(stringResource(Res.string.view_log), style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+@Composable
+private fun CacheBody(
     prefs: Preferences,
     stats: CacheStats?,
     onChange: (Preferences) -> Unit,
     onClearCache: (CacheTable) -> Unit,
 ) {
-    SectionTitle(stringResource(Res.string.cache))
-    Text(
-        stringResource(Res.string.cache_ttl),
-        style = MaterialTheme.typography.bodyMedium,
-    )
-    Spacer(Modifier.height(6.dp))
+    SubLabel(stringResource(Res.string.cache_ttl))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        val hours = withCurrent(trendingHours, prefs.trendingCacheHours)
-        hours.forEach { value ->
+        withCurrent(trendingHours, prefs.trendingCacheHours).forEach { value ->
             ChoiceChip(prefs.trendingCacheHours == value, "$value h") {
                 onChange(prefs.copy(trendingCacheHours = value))
             }
@@ -290,14 +403,13 @@ private fun CacheSection(
     }
     Spacer(Modifier.height(6.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        val hours = withCurrent(detailsHours, prefs.detailsCacheHours)
-        hours.forEach { value ->
+        withCurrent(detailsHours, prefs.detailsCacheHours).forEach { value ->
             ChoiceChip(prefs.detailsCacheHours == value, "$value h") {
                 onChange(prefs.copy(detailsCacheHours = value))
             }
         }
     }
-    Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(14.dp))
     CacheRow(stringResource(Res.string.cache_trending), stats?.trendingEntries) {
         onClearCache(CacheTable.TRENDING)
     }
@@ -311,34 +423,29 @@ private fun CacheSection(
         onClearCache(CacheTable.IMAGES)
     }
     stats?.let {
-        Spacer(Modifier.height(6.dp))
         Text(
             stringResource(Res.string.cache_size, formatBytes(it.databaseSizeBytes)),
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 6.dp),
         )
     }
 }
 
 @Composable
-private fun NetworkSection(prefs: Preferences, onChange: (Preferences) -> Unit) {
-    SectionTitle(stringResource(Res.string.network))
-    Text(stringResource(Res.string.timeout), style = MaterialTheme.typography.bodyMedium)
-    Spacer(Modifier.height(6.dp))
+private fun NetworkBody(prefs: Preferences, onChange: (Preferences) -> Unit) {
+    SubLabel(stringResource(Res.string.timeout))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        val options = withCurrent(timeouts, prefs.requestTimeoutSeconds)
-        options.forEach { value ->
+        withCurrent(timeouts, prefs.requestTimeoutSeconds).forEach { value ->
             ChoiceChip(prefs.requestTimeoutSeconds == value, "$value s") {
                 onChange(prefs.copy(requestTimeoutSeconds = value))
             }
         }
     }
-    Spacer(Modifier.height(10.dp))
-    Text(stringResource(Res.string.retries), style = MaterialTheme.typography.bodyMedium)
-    Spacer(Modifier.height(6.dp))
+    Spacer(Modifier.height(12.dp))
+    SubLabel(stringResource(Res.string.retries))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        val options = withCurrent(retries, prefs.maxRetries)
-        options.forEach { value ->
+        withCurrent(retries, prefs.maxRetries).forEach { value ->
             ChoiceChip(prefs.maxRetries == value, value.toString()) {
                 onChange(prefs.copy(maxRetries = value))
             }
@@ -347,41 +454,25 @@ private fun NetworkSection(prefs: Preferences, onChange: (Preferences) -> Unit) 
 }
 
 @Composable
-private fun LogSection(
-    prefs: Preferences,
-    info: CoreInfo?,
-    onChange: (Preferences) -> Unit,
-    onViewLog: () -> Unit,
-) {
-    SectionTitle(stringResource(Res.string.logs))
-    Text(stringResource(Res.string.log_level), style = MaterialTheme.typography.bodyMedium)
-    Spacer(Modifier.height(6.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        levels.forEach { level ->
-            ChoiceChip(prefs.logLevel == level, level) {
-                onChange(prefs.copy(logLevel = level))
-            }
-        }
-    }
-    Spacer(Modifier.height(8.dp))
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            info?.logFile?.takeIf { it.isNotBlank() }?.let { MonoLine(stringResource(Res.string.logs), it) }
-        }
-        TextButton(onClick = onViewLog) {
-            Text(stringResource(Res.string.view_log), style = MaterialTheme.typography.labelMedium)
-        }
+private fun AboutBody(info: CoreInfo?, appVersion: String) {
+    Text(
+        stringResource(Res.string.version, appVersion),
+        style = MaterialTheme.typography.bodySmall,
+    )
+    info?.let { paths ->
+        Spacer(Modifier.height(10.dp))
+        SubLabel(stringResource(Res.string.paths))
+        MonoLine(stringResource(Res.string.database_label), paths.databasePath)
+        MonoLine(stringResource(Res.string.data_dir), paths.dataDir)
     }
 }
 
 /// Keeps the stored value selectable even when it is not one of the presets,
 /// so a value written by an older build still shows where it stands.
-private fun <T> withCurrent(presets: List<T>, current: T): List<T> =
-    (presets + current).distinct().sortedWith(compareBy { it.toString().length })
+private fun <T> withCurrent(presets: List<T>, current: T): List<T> = (presets + current).distinct()
 
 @Composable
-internal fun SectionTitle(text: String) {
-    Spacer(Modifier.height(16.dp))
+internal fun SubLabel(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.labelMedium,
@@ -389,6 +480,13 @@ internal fun SectionTitle(text: String) {
         fontWeight = FontWeight.SemiBold,
     )
     Spacer(Modifier.height(8.dp))
+}
+
+/// Sub-heading inside a dialog, where it needs its own breathing room.
+@Composable
+internal fun SectionTitle(text: String) {
+    Spacer(Modifier.height(16.dp))
+    SubLabel(text)
 }
 
 @Composable
@@ -408,7 +506,7 @@ private fun SwitchRow(
     checked: Boolean,
     onChange: (Boolean) -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.bodyMedium)
             hint?.let {
@@ -425,7 +523,7 @@ private fun SwitchRow(
 
 @Composable
 private fun CacheRow(label: String, entries: ULong?, onClear: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
         Text(
             entries?.toString() ?: "—",
@@ -451,7 +549,7 @@ internal fun MonoLine(label: String, value: String) {
         Text(
             value,
             style = MaterialTheme.typography.bodySmall,
-            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+            fontFamily = FontFamily.Monospace,
         )
     }
 }

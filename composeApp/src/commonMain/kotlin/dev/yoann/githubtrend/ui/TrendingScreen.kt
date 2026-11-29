@@ -114,8 +114,9 @@ fun TrendingScreen(store: TrendingStore, account: AccountStore) {
     }
     DeviceCodeDialog(accountState, onCancel = account::cancelSignIn)
 
+    // Settings is a page, not an overlay: it takes the window while it is open.
     if (showSettings) {
-        SettingsDialog(
+        SettingsPage(
             prefs = state.prefs,
             stats = state.stats,
             info = store.info,
@@ -123,8 +124,9 @@ fun TrendingScreen(store: TrendingStore, account: AccountStore) {
             onChange = { next -> store.updatePrefs { next } },
             onClearCache = store::clearCache,
             logTail = store::logTail,
-            onClose = { showSettings = false },
+            onBack = { showSettings = false },
         )
+        return
     }
 
     val sheetRepo = state.sheet?.let { slug -> state.repos.firstOrNull { it.fullName == slug } }
@@ -736,7 +738,7 @@ private fun RepoCard(
                 if (!dense && !facts?.topics.isNullOrEmpty()) {
                     Spacer(Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        facts!!.topics.take(if (compact) 2 else 4).forEach { topic ->
+                        facts.topics.take(if (compact) 2 else 4).forEach { topic ->
                             Pill(topic, scheme.onSurfaceVariant, scheme.surfaceVariant)
                         }
                     }
@@ -744,7 +746,7 @@ private fun RepoCard(
 
                 if (prefs.showLanguageMix && !facts?.languages.isNullOrEmpty()) {
                     Spacer(Modifier.height(if (dense) 6.dp else 8.dp))
-                    LanguageBar(facts!!.languages, colors, height = 5)
+                    LanguageBar(facts.languages, colors, height = 5)
                 }
 
                 Spacer(Modifier.height(8.dp))

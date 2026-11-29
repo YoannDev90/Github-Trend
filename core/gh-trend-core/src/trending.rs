@@ -86,7 +86,15 @@ pub fn fetch(
     match fetched {
         Ok(body) => {
             let repos = parse_trending(&body, config)?;
-            tracing::info!(key, count = repos.len(), "trending fetched from network");
+            if repos.is_empty() {
+                tracing::warn!(
+                    key,
+                    body_bytes = body.len(),
+                    "the trending feed came back empty"
+                );
+            } else {
+                tracing::info!(key, count = repos.len(), "trending fetched from network");
+            }
 
             if let Err(err) = db.put_trending(
                 &key,
