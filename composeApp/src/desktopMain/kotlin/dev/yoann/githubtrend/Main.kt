@@ -3,6 +3,7 @@ package dev.yoann.githubtrend
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import dev.yoann.githubtrend.data.configureNativeLibraryPath
@@ -13,10 +14,15 @@ import dev.yoann.githubtrend.ui.App
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
+/**
+ * The feed is a wide table: ask for the whole screen. The margin keeps the window
+ * inside the display when no window manager maximises it (Xvfb in CI), where the
+ * requested size wins over the placement.
+ */
 private fun screenSize(): DpSize {
     val bounds = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
         .defaultScreenDevice.defaultConfiguration.bounds
-    return DpSize(bounds.width.dp, bounds.height.dp)
+    return DpSize((bounds.width - 80).dp, (bounds.height - 80).dp)
 }
 
 fun main() {
@@ -27,9 +33,10 @@ fun main() {
             title = stringResource(Res.string.app_name),
             // Without this the window manager shows the JVM coffee cup.
             icon = painterResource(Res.drawable.logo),
-            // The feed is a wide table: start on the whole screen instead of a
-            // 1240 dp island with dead space around it.
-            state = rememberWindowState(size = screenSize()),
+            state = rememberWindowState(
+                placement = WindowPlacement.Maximized,
+                size = screenSize(),
+            ),
         ) {
             App()
         }
