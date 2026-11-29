@@ -2,6 +2,7 @@
   "github": {
     "trendingUrl": "https://githubtrending.lessx.xyz/trending",
     "colorsUrl": "https://raw.githubusercontent.com/ozh/github-colors/master/colors.json",
+    "popularityUrl": "https://raw.githubusercontent.com/YoannDev90/Github-Trend/HEAD/data/languages.json",
     "openGraphBannerUrl": "https://opengraph.githubassets.com/1/{owner}/{name}",
     "apiBaseUrl": "https://api.github.com",
     "userAgent": "Github-Trend/2.0 (+https://github.com/YoannDev90/Github-Trend)",
@@ -17,6 +18,7 @@
   "trending": {
     "trendingCacheTtlHours": 24,
     "colorsCacheTtlHours": 24,
+    "popularityCacheTtlHours": 720,
     "repositoryDetailsCacheTtlHours": 1,
     "maxRetries": 3,
     "baseBackoffMilliseconds": 700,

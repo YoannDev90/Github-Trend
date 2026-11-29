@@ -34,6 +34,15 @@ CREATE TABLE IF NOT EXISTS colors_cache (
     expires_at_utc TEXT NOT NULL
 );
 
+-- The worldwide language ranking is derived from a 430 KB dataset; only the
+-- derived top list is stored so later launches cost nothing.
+CREATE TABLE IF NOT EXISTS popularity_cache (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    data_json TEXT NOT NULL,
+    cached_at_utc TEXT NOT NULL DEFAULT (datetime('now')),
+    expires_at_utc TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS auth_tokens (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id TEXT NOT NULL,

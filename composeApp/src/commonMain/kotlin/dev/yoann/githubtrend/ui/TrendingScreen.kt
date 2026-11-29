@@ -247,14 +247,11 @@ private fun FilterRail(
 
         var languageQuery by remember { mutableStateOf("") }
         val needle = languageQuery.trim()
-        // The core ranks the whole catalogue by measured usage, so the rail can
-        // list every language: what the feed uses first, then what the cache has
-        // seen, then the rest alphabetically behind a rule.
+        // The core ranks the whole catalogue (worldwide popularity first), so the
+        // rail lists every language in two columns to keep it short.
         val railLanguages = state.railLanguages.filter {
             needle.isEmpty() || it.language.contains(needle, ignoreCase = true)
         }
-        val usedLanguages = railLanguages.filter { it.feed > 0u || it.bytes > 0uL }
-        val unusedLanguages = railLanguages.filter { it.feed == 0u && it.bytes == 0uL }
         LanguageFilterField(languageQuery) { languageQuery = it }
         Spacer(Modifier.height(6.dp))
 
@@ -268,46 +265,29 @@ private fun FilterRail(
                     onClick = onClearLanguages,
                 )
             }
-            items(usedLanguages, key = { it.language }) { stat ->
-                val inFeed = state.repos.count { it.language == stat.language }
-                LanguageRow(
-                    label = stat.language,
-                    selected = stat.language in state.selectedLanguages,
-                    // The loaded feed is what is being filtered; behind it, the
-                    // cached feed count is what put the language on this rank.
-                    count = if (inFeed > 0) inFeed else stat.feed.toInt(),
-                    accent = parseHexColor(state.colors[stat.language])
-                        ?: MaterialTheme.colorScheme.primary,
-                    onClick = { onToggleLanguage(stat.language) },
-                )
-            }
-            if (unusedLanguages.isNotEmpty() && usedLanguages.isNotEmpty()) {
-                item { RailRule() }
-            }
-            items(unusedLanguages, key = { it.language }) { stat ->
-                LanguageRow(
-                    label = stat.language,
-                    selected = stat.language in state.selectedLanguages,
-                    count = 0,
-                    accent = parseHexColor(state.colors[stat.language])
-                        ?: MaterialTheme.colorScheme.primary,
-                    onClick = { onToggleLanguage(stat.language) },
-                )
+            items(railLanguages.chunked(2), key = { pair -> pair.first().language }) { pair ->
+                Row(Modifier.fillMaxWidth()) {
+                    pair.forEach { stat ->
+                        val inFeed = state.repos.count { it.language == stat.language }
+                        LanguageCell(
+                            label = stat.language,
+                            selected = stat.language in state.selectedLanguages,
+                            // The loaded feed is what is being filtered; behind
+                            // it, the cached feed count is the local evidence.
+                            count = if (inFeed > 0) inFeed else stat.feed.toInt(),
+                            accent = parseHexColor(state.colors[stat.language])
+                                ?: MaterialTheme.colorScheme.primary,
+                            onClick = { onToggleLanguage(stat.language) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                }
             }
         }
 
         SourceFooter(state)
     }
-}
-
-/** Separates the languages the caches measured from the untouched catalogue. */
-@Composable
-private fun RailRule() {
-    Box(
-        Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp)
-            .height(1.dp)
-            .background(MaterialTheme.colorScheme.outlineVariant)
-    )
 }
 
 @Composable
@@ -339,6 +319,44 @@ private fun RangeRow(range: TimeRange, selected: Boolean, onSelect: (TimeRange) 
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             color = tint,
         )
+    }
+}
+
+@Composable
+private fun LanguageCell(
+    label: String,
+    selected: Boolean,
+    count: Int,
+    accent: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val background = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent
+    Row(
+        modifier.clip(RoundedCornerShape(8.dp))
+            .background(background)
+            .clickable(onClick = onClick)
+            .padding(start = 8.dp, end = 6.dp, top = 7.dp, bottom = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(6.dp).clip(CircleShape).background(accent))
+        Spacer(Modifier.width(6.dp))
+        Text(
+            label,
+            modifier = Modifier.weight(1f, fill = false),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (count > 0) {
+            Spacer(Modifier.width(4.dp))
+            Text(
+                count.toString(),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

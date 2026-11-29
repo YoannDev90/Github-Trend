@@ -54,11 +54,17 @@ Gotchas learned the hard way:
   page now, so nothing needs scrolling to be captured.
 - Avatars: the feed asks GitHub for `s=40`, so the core rewrites the query to
   `s=160` (`text::avatar_url`). Anything smaller is visibly muddy at 22 dp.
-- Language ranking: GitHub has no endpoint that ranks languages, and the search
-  API allows ten requests a minute. `languages::usage` therefore counts what the
-  local caches already know (feed presence first, then detail bytes) and
-  `languages::ranked` appends the colours catalogue alphabetically behind a
-  rule in the rail.
+- Language ranking is data, not app logic: `.github/workflows/languages.yml`
+  runs monthly and writes `data/languages.json` = the Octoverse base order
+  (`data/octoverse-baseline.json`, editorial, no API) plus GitHub repository
+  counts from the search API (the monthly indicator). The app only fetches it
+  (`popularityUrl`, cached 30 days in `popularity_cache`). Regenerate locally
+  with `make languages`; the file must be committed for the raw URL to serve it.
+- `languages::ranked` still merges three things: the generated worldwide rank
+  first, then feed presence, then detail bytes, then the colours catalogue
+  alphabetically. Never let a local measurement outrank the world ranking.
+- The rail lists every language in two columns (`chunked(2)` rows, not
+  `LazyVerticalGrid`, to keep the `All languages` row full width).
 - Icons come from `compose.materialIconsExtended` (pinned 1.7.3 upstream). The
   wrappers in `Glyphs.kt` keep the old names, so call sites did not move; sizes
   were nudged +2 dp because Material icons keep a margin in their 24 dp box.

@@ -127,6 +127,29 @@ impl Db {
         Ok(())
     }
 
+    pub fn popularity_json(&self) -> Result<Option<String>, CoreError> {
+        let conn = self.lock();
+        Ok(conn
+            .query_row(
+                "SELECT data_json FROM popularity_cache WHERE expires_at_utc > datetime('now')
+                 ORDER BY id DESC LIMIT 1",
+                [],
+                |row| row.get::<_, String>(0),
+            )
+            .optional()?)
+    }
+
+    pub fn put_popularity(&self, data_json: &str, ttl_hours: u32) -> Result<(), CoreError> {
+        let conn = self.lock();
+        conn.execute("DELETE FROM popularity_cache", [])?;
+        conn.execute(
+            "INSERT INTO popularity_cache (data_json, cached_at_utc, expires_at_utc)
+             VALUES (?1, datetime('now'), datetime('now', ?2))",
+            params![data_json, format!("+{ttl_hours} hours")],
+        )?;
+        Ok(())
+    }
+
     /// Keeps exactly one account: signing in with another one replaces the row
     /// so the app never has to guess which token to use.
     #[allow(clippy::too_many_arguments)]

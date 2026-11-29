@@ -20,6 +20,9 @@ pub struct Config {
 pub struct GithubSection {
     pub trending_url: String,
     pub colors_url: String,
+    /// Push-event counts per language per quarter (the githut dataset): the
+    /// closest thing to a worldwide popularity ranking that needs no token.
+    pub popularity_url: String,
     pub open_graph_banner_url: String,
     pub api_base_url: String,
     pub user_agent: String,
@@ -38,6 +41,7 @@ pub struct GithubSection {
 pub struct TrendingSection {
     pub trending_cache_ttl_hours: u32,
     pub colors_cache_ttl_hours: u32,
+    pub popularity_cache_ttl_hours: u32,
     pub repository_details_cache_ttl_hours: u32,
     pub max_retries: u32,
     pub base_backoff_milliseconds: u64,

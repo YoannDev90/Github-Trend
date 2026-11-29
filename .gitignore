@@ -21,3 +21,4 @@ Thumbs.db
 
 # Local noise
 *.log
+__pycache__/

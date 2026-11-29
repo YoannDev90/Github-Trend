@@ -1,10 +1,10 @@
 //! How much of each language GitHub actually shows us.
 //!
-//! GitHub has no public endpoint that ranks languages by usage: the search API
-//! can count repositories per language but only at ten requests a minute, and
-//! the colours catalogue is alphabetical. The local cache already holds the
-//! language mix of every repository whose detail sheet was opened, so summing
-//! those gives a ranking that costs nothing and gets better with use.
+//! The order the rail shows comes from `popularity`, the ranking this
+//! repository's CI regenerates every month from Octoverse and GitHub counts.
+//! What is left over - languages that ranking does not know - falls back to
+//! what the local caches measured: presence in the cached feeds, then the
+//! language mix of the detail sheets that were opened.
 
 use std::collections::HashMap;
 
@@ -12,10 +12,13 @@ use crate::db::Db;
 use crate::error::CoreError;
 use crate::facts::RepoFacts;
 use crate::model::RawRepo;
+use crate::popularity::LanguageRank;
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
 pub struct LanguageStat {
     pub language: String,
+    /// Position in the worldwide ranking, 1 = most used; 0 when unranked.
+    pub worldwide: u32,
     /// Repositories of the cached feeds that use it, counted once each.
     pub feed: u32,
     /// Repositories with cached details that use it.
@@ -52,6 +55,7 @@ pub fn usage(db: &Db) -> Result<Vec<LanguageStat>, CoreError> {
             }
             let entry = totals.entry(share.name.clone()).or_insert_with(|| LanguageStat {
                 language: share.name.clone(),
+                worldwide: 0,
                 feed: 0,
                 repos: 0,
                 bytes: 0,
@@ -64,6 +68,7 @@ pub fn usage(db: &Db) -> Result<Vec<LanguageStat>, CoreError> {
     for (language, seen) in feeds {
         let entry = totals.entry(language.clone()).or_insert_with(|| LanguageStat {
             language,
+            worldwide: 0,
             feed: 0,
             repos: 0,
             bytes: 0,
@@ -74,26 +79,52 @@ pub fn usage(db: &Db) -> Result<Vec<LanguageStat>, CoreError> {
     Ok(totals.into_values().collect())
 }
 
-/// Measured languages first: presence in the feeds, then code seen, then
-/// repository count, then name. Everything the catalogue knows but the caches
-/// never saw follows in catalogue order (alphabetical), with zeroes.
-pub fn ranked(measured: Vec<LanguageStat>, catalog: Vec<String>) -> Vec<LanguageStat> {
+/// Worldwide popularity decides the order: the most used language first. The
+/// languages the dataset never heard of keep the local evidence (feed presence,
+/// then code seen) and end up behind the ranked ones.
+pub fn ranked(
+    measured: Vec<LanguageStat>,
+    worldwide: Vec<LanguageRank>,
+    catalog: Vec<String>,
+) -> Vec<LanguageStat> {
+    let ranks: HashMap<String, u32> = worldwide
+        .into_iter()
+        .map(|entry| (entry.language, entry.rank))
+        .collect();
+
     let mut stats = measured;
-    stats.sort_by(|a, b| {
-        b.feed
-            .cmp(&a.feed)
-            .then(b.bytes.cmp(&a.bytes))
-            .then(b.repos.cmp(&a.repos))
-            .then(a.language.cmp(&b.language))
-    });
+    for stat in &mut stats {
+        stat.worldwide = ranks.get(&stat.language).copied().unwrap_or(0);
+    }
 
     let mut seen: std::collections::HashSet<String> =
         stats.iter().map(|stat| stat.language.clone()).collect();
     for language in catalog {
         if seen.insert(language.clone()) {
-            stats.push(LanguageStat { language, feed: 0, repos: 0, bytes: 0 });
+            stats.push(LanguageStat {
+                worldwide: ranks.get(&language).copied().unwrap_or(0),
+                language,
+                feed: 0,
+                repos: 0,
+                bytes: 0,
+            });
         }
     }
+
+    stats.sort_by(|a, b| {
+        let rank_of = |stat: &LanguageStat| {
+            if stat.worldwide == 0 {
+                u32::MAX
+            } else {
+                stat.worldwide
+            }
+        };
+        rank_of(a)
+            .cmp(&rank_of(b))
+            .then(b.feed.cmp(&a.feed))
+            .then(b.bytes.cmp(&a.bytes))
+            .then(a.language.cmp(&b.language))
+    });
 
     stats
 }
@@ -187,18 +218,38 @@ mod tests {
         assert_eq!(usage[1].feed, 2);
     }
 
+    fn rank(language: &str, position: u32) -> LanguageRank {
+        LanguageRank { language: language.into(), rank: position, repos: 1_000 / position as u64 }
+    }
+
     #[test]
-    fn ranks_by_usage_then_offers_the_rest_alphabetically() {
+    fn worldwide_popularity_decides_the_order() {
         let measured = vec![
-            LanguageStat { language: "Rust".into(), feed: 5, repos: 2, bytes: 500 },
-            LanguageStat { language: "Go".into(), feed: 9, repos: 9, bytes: 9_000 },
-            LanguageStat { language: "Zig".into(), feed: 0, repos: 1, bytes: 900 },
+            LanguageStat { language: "Rust".into(), worldwide: 0, feed: 5, repos: 2, bytes: 500 },
+            LanguageStat { language: "Go".into(), worldwide: 0, feed: 9, repos: 9, bytes: 9_000 },
+            LanguageStat { language: "Zig".into(), worldwide: 0, feed: 0, repos: 1, bytes: 900 },
         ];
+        let worldwide = vec![rank("Go", 1), rank("Rust", 2)];
         let catalog = vec!["Ada".into(), "Go".into(), "Rust".into(), "Zig".into()];
 
-        let ranked = ranked(measured, catalog);
+        let ranked = ranked(measured, worldwide, catalog);
         let order: Vec<&str> = ranked.iter().map(|stat| stat.language.as_str()).collect();
+        // Go and Rust by worldwide rank; Zig keeps its local evidence; Ada last.
         assert_eq!(order, ["Go", "Rust", "Zig", "Ada"]);
+        assert_eq!(ranked[0].worldwide, 1);
         assert_eq!(ranked[3].bytes, 0);
+    }
+
+    #[test]
+    fn unranked_languages_fall_back_to_local_usage() {
+        let measured = vec![
+            LanguageStat { language: "Nim".into(), worldwide: 0, feed: 0, repos: 0, bytes: 100 },
+            LanguageStat { language: "Zig".into(), worldwide: 0, feed: 3, repos: 0, bytes: 0 },
+        ];
+        let catalog = vec!["Ada".into(), "Nim".into(), "Zig".into()];
+
+        let ranked = ranked(measured, Vec::new(), catalog);
+        let order: Vec<&str> = ranked.iter().map(|stat| stat.language.as_str()).collect();
+        assert_eq!(order, ["Zig", "Nim", "Ada"]);
     }
 }

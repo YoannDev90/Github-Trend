@@ -1013,7 +1013,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_language_colors() and 0xFFFF) != 39956) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_language_stats() and 0xFFFF) != 21216) {
+    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_language_stats() and 0xFFFF) != 61944) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_languages() and 0xFFFF) != 23291) {
@@ -1533,8 +1533,8 @@ public interface GhTrendCoreInterface {
     fun `languageColors`(`force`: kotlin.Boolean): List<LanguageColor>
     
     /**
-     * Every language the catalogue knows, ordered by how much of it the cache
-     * has seen. Ranking lives in `languages`.
+     * Every language the catalogue knows, most used in the world first. The
+     * ranking lives in `languages`; `popularity` supplies the world order.
      */
     fun `languageStats`(`force`: kotlin.Boolean): List<LanguageStat>
     
@@ -1902,8 +1902,8 @@ open class GhTrendCore: Disposable, AutoCloseable, GhTrendCoreInterface
 
     
     /**
-     * Every language the catalogue knows, ordered by how much of it the cache
-     * has seen. Ranking lives in `languages`.
+     * Every language the catalogue knows, most used in the world first. The
+     * ranking lives in `languages`; `popularity` supplies the world order.
      */override fun `languageStats`(`force`: kotlin.Boolean): List<LanguageStat> {
             return FfiConverterSequenceTypeLanguageStat.lift(
     callWithHandle {
@@ -2467,6 +2467,52 @@ public object FfiConverterTypeLanguageColor: FfiConverterRustBuffer<LanguageColo
 
 
 
+/**
+ * One language with its position (1 = most used) and the monthly indicator.
+ */
+data class LanguageRank (
+    val `language`: kotlin.String
+    , 
+    val `rank`: kotlin.UInt
+    , 
+    val `repos`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeLanguageRank: FfiConverterRustBuffer<LanguageRank> {
+    override fun read(buf: ByteBuffer): LanguageRank {
+        return LanguageRank(
+            FfiConverterString.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: LanguageRank) = (
+            FfiConverterString.allocationSize(value.`language`) +
+            FfiConverterUInt.allocationSize(value.`rank`) +
+            FfiConverterULong.allocationSize(value.`repos`)
+    )
+
+    override fun write(value: LanguageRank, buf: ByteBuffer) {
+            FfiConverterString.write(value.`language`, buf)
+            FfiConverterUInt.write(value.`rank`, buf)
+            FfiConverterULong.write(value.`repos`, buf)
+    }
+}
+
+
+
 data class LanguageShare (
     val `name`: kotlin.String
     , 
@@ -2525,6 +2571,11 @@ data class LanguageStat (
     val `language`: kotlin.String
     , 
     /**
+     * Position in the worldwide ranking, 1 = most used; 0 when unranked.
+     */
+    val `worldwide`: kotlin.UInt
+    , 
+    /**
      * Repositories of the cached feeds that use it, counted once each.
      */
     val `feed`: kotlin.UInt
@@ -2557,12 +2608,14 @@ public object FfiConverterTypeLanguageStat: FfiConverterRustBuffer<LanguageStat>
             FfiConverterString.read(buf),
             FfiConverterUInt.read(buf),
             FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
             FfiConverterULong.read(buf),
         )
     }
 
     override fun allocationSize(value: LanguageStat) = (
             FfiConverterString.allocationSize(value.`language`) +
+            FfiConverterUInt.allocationSize(value.`worldwide`) +
             FfiConverterUInt.allocationSize(value.`feed`) +
             FfiConverterUInt.allocationSize(value.`repos`) +
             FfiConverterULong.allocationSize(value.`bytes`)
@@ -2570,6 +2623,7 @@ public object FfiConverterTypeLanguageStat: FfiConverterRustBuffer<LanguageStat>
 
     override fun write(value: LanguageStat, buf: ByteBuffer) {
             FfiConverterString.write(value.`language`, buf)
+            FfiConverterUInt.write(value.`worldwide`, buf)
             FfiConverterUInt.write(value.`feed`, buf)
             FfiConverterUInt.write(value.`repos`, buf)
             FfiConverterULong.write(value.`bytes`, buf)
