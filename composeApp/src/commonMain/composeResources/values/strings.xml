@@ -24,6 +24,7 @@
         <item quantity="other">%1$d repositories</item>
     </plurals>
     <string name="no_results">No repository matches this search.</string>
+    <string name="show_language_feed">Show trending in %1$s</string>
     <string name="boot_failed">The native core could not start. Check the database folder and the bundled library.</string>
     <string name="sign_in">Sign in</string>
     <string name="sign_out">Sign out</string>

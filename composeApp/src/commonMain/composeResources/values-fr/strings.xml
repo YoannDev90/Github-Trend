@@ -24,6 +24,7 @@
         <item quantity="other">%1$d dépôts</item>
     </plurals>
     <string name="no_results">Aucun dépôt ne correspond à cette recherche.</string>
+    <string name="show_language_feed">Voir les tendances en %1$s</string>
     <string name="boot_failed">Le noyau natif n\'a pas pu démarrer. Vérifiez le dossier de base de données et la bibliothèque embarquée.</string>
     <string name="sign_in">Se connecter</string>
     <string name="sign_out">Se déconnecter</string>

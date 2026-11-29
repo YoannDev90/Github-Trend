@@ -39,6 +39,7 @@ Légende : ✅ parité · ⭐ mieux qu'avant · ⚠️ partiel ou différent · 
 | Recherche dans les langages | oui | oui | ✅ |
 | Boutons tout / aucun | oui (`All` / `None`) | ligne « All languages » | ✅ |
 | Recherche de dépôts | ❌ aucune | nom, description, langage | ⭐ |
+| Requête nommant un langage | — | propose « Voir les tendances en X » et bascule le filtre | ⭐ |
 | Persistance de la sélection | oui | oui | ✅ |
 
 ## 3. Carte de dépôt (liste)

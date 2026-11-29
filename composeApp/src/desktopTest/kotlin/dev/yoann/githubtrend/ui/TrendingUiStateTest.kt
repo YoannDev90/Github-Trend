@@ -3,6 +3,7 @@ package dev.yoann.githubtrend.ui
 import dev.yoann.githubtrend.core.TrendingRepo
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class TrendingUiStateTest {
     @Test
@@ -11,6 +12,16 @@ class TrendingUiStateTest {
             listOf("Go", "Rust", "Zig"),
             orderLanguages(listOf("Zig", "Go", "Rust", "Rust", "Go", null, " ")),
         )
+    }
+
+    @Test
+    fun a_query_naming_a_language_is_recognised_whatever_its_case() {
+        val languages = listOf("Rust", "Swift")
+
+        assertEquals("Swift", namedLanguage("  swift ", languages))
+        assertEquals("Rust", namedLanguage("RUST", languages))
+        assertNull(namedLanguage("swi", languages), "a prefix is not a language")
+        assertNull(namedLanguage("  ", languages))
     }
 
     @Test

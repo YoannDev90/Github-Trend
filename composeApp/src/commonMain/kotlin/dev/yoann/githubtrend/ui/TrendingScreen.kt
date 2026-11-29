@@ -77,6 +77,7 @@ import dev.yoann.githubtrend.resources.Res
 import dev.yoann.githubtrend.resources.all_languages
 import dev.yoann.githubtrend.resources.empty_body
 import dev.yoann.githubtrend.resources.empty_title
+import dev.yoann.githubtrend.resources.show_language_feed
 import dev.yoann.githubtrend.resources.error_title
 import dev.yoann.githubtrend.resources.filter_languages
 import dev.yoann.githubtrend.resources.hidden_count
@@ -268,6 +269,7 @@ fun TrendingScreen(store: TrendingStore, account: AccountStore, startAt: StartSc
                     onRangeChange = store::selectRange,
                     onToggleLanguage = store::toggleLanguage,
                     onClearLanguages = store::clearLanguages,
+                    onShowLanguage = store::showLanguage,
                     account = account,
                     onDismiss = store::dismiss,
                     onOpenHidden = { showHidden = true },
@@ -287,6 +289,7 @@ fun TrendingScreen(store: TrendingStore, account: AccountStore, startAt: StartSc
                     onRangeChange = store::selectRange,
                     onToggleLanguage = store::toggleLanguage,
                     onClearLanguages = store::clearLanguages,
+                    onShowLanguage = store::showLanguage,
                     account = account,
                     onDismiss = store::dismiss,
                     onOpenHidden = { showHidden = true },
@@ -539,6 +542,7 @@ private fun TrendingContent(
     onRangeChange: (TimeRange) -> Unit,
     onToggleLanguage: (String) -> Unit,
     onClearLanguages: () -> Unit,
+    onShowLanguage: (String) -> Unit,
     account: AccountStore,
     onDismiss: (TrendingRepo) -> Unit,
     onOpenHidden: () -> Unit,
@@ -661,7 +665,10 @@ private fun TrendingContent(
                 when {
                     state.error != null && state.repos.isEmpty() -> ErrorState(state.error, onRefresh)
                     visible.isEmpty() && state.isLoading -> LoadingState()
-                    visible.isEmpty() && state.query.isNotBlank() -> NoResults()
+                    visible.isEmpty() && state.query.isNotBlank() -> NoResults(
+                        namedLanguage(state.query, state.feedLanguages + state.catalog),
+                        onShowLanguage,
+                    )
                     visible.isEmpty() -> EmptyState(onRefresh)
                     else -> LazyColumn(
                         Modifier.fillMaxSize(),
@@ -1039,13 +1046,21 @@ private fun EmptyState(onRefresh: () -> Unit) {
 }
 
 @Composable
-private fun NoResults() {
+private fun NoResults(language: String?, onShowLanguage: (String) -> Unit) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(
-            stringResource(Res.string.no_results),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                stringResource(Res.string.no_results),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (language != null) {
+                Spacer(Modifier.height(10.dp))
+                TextButton(onClick = { onShowLanguage(language) }) {
+                    Text(stringResource(Res.string.show_language_feed, language))
+                }
+            }
+        }
     }
 }
 

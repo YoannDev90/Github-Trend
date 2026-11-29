@@ -123,6 +123,13 @@ internal fun orderLanguages(languages: Iterable<String?>): List<String> =
         .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
         .map { it.key }
 
+/** The language a search query names, if it names one. */
+internal fun namedLanguage(query: String, languages: Iterable<String>): String? {
+    val needle = query.trim()
+    if (needle.isEmpty()) return null
+    return languages.firstOrNull { it.equals(needle, ignoreCase = true) }
+}
+
 /** Long enough to collapse a burst of toggles, short enough to survive a quit. */
 private const val PREFS_SAVE_DELAY_MS = 200L
 
@@ -212,6 +219,20 @@ class TrendingStore(
     }
 
     fun clearLanguages() = applyLanguages(emptySet())
+
+    /** Opens the feed of one language, which is what typing its name implies. */
+    fun showLanguage(language: String) {
+        state = state.copy(query = "")
+        applyLanguages(setOf(language))
+    }
+
+    /**
+     * The language the search box names, if it names one. The text filter only
+     * sees the rows already loaded, so searching "Swift" on a feed without any
+     * Swift repository looked like a dead end even though the language exists.
+     */
+    val queryLanguage: String?
+        get() = namedLanguage(state.query, state.feedLanguages + state.catalog)
 
     private fun applyLanguages(next: Set<String>) {
         if (next == state.selectedLanguages) return

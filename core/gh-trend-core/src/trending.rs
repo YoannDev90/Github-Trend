@@ -86,22 +86,28 @@ pub fn fetch(
     match fetched {
         Ok(body) => {
             let repos = parse_trending(&body, config)?;
-            if repos.is_empty() {
+            // An empty answer is often a hiccup upstream, and it used to be
+            // kept for the full three hours: the filter looked broken until
+            // the entry expired. Caching it with no lifetime means the next
+            // load asks again.
+            let ttl_hours = if repos.is_empty() {
                 tracing::warn!(
                     key,
                     body_bytes = body.len(),
                     "the trending feed came back empty"
                 );
+                0
             } else {
                 tracing::info!(key, count = repos.len(), "trending fetched from network");
-            }
+                config.trending.trending_cache_ttl_hours
+            };
 
             if let Err(err) = db.put_trending(
                 &key,
                 since.unwrap_or_default(),
                 language,
                 &body,
-                config.trending.trending_cache_ttl_hours,
+                ttl_hours,
             ) {
                 tracing::warn!(key, %err, "failed to persist trending cache");
             }
