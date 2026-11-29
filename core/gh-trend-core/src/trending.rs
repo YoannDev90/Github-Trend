@@ -22,6 +22,21 @@ pub struct TrendingResult {
     pub source: DataSource,
 }
 
+/// What is left of the hourly GitHub API quota. Signed out it is sixty
+/// requests, which a couple of feeds exhaust, so the UI can say why the rows
+/// suddenly lost their counters instead of looking broken.
+#[derive(Debug, Clone, Copy, uniffi::Record, PartialEq, Eq)]
+pub struct ApiQuota {
+    /// `None` until a GitHub response has been seen.
+    pub remaining: Option<i64>,
+    /// Epoch seconds at which the window refills.
+    pub reset_at: Option<u64>,
+    pub authenticated: bool,
+    /// Too little left to enrich the rest of the feed: the rows will show
+    /// their name, description and stars only.
+    pub depleted: bool,
+}
+
 pub fn cache_key(since: Option<&str>, language: Option<&str>) -> String {
     format!(
         "trending-{}-{}",
@@ -52,6 +67,10 @@ fn periods(since: Option<&str>) -> Vec<Option<&str>> {
 /// Past this many requests, a wide language selection is collapsed back to the
 /// global feed instead of being turned into a burst of calls.
 const MAX_REQUESTS: usize = 12;
+
+/// The upstream scraper answers `[]` on roughly half its requests when it is
+/// struggling; three tries in a row coming back empty means it is really empty.
+const EMPTY_FEED_ATTEMPTS: usize = 3;
 
 fn combinations<'a>(
     since: Option<&'a str>,
@@ -259,7 +278,7 @@ fn fetch(
         ttl_hours = config.trending.trending_cache_ttl_hours,
         "going to the network for the trending feed"
     );
-    let fetched = http.get_text(&config.github.trending_url, &query);
+    let fetched = fetch_with_retry(&http, config, &query, &key);
 
     match fetched {
         Ok(body) => {
@@ -313,6 +332,26 @@ fn fetch(
             Err(err)
         }
     }
+}
+
+/// The upstream scraper answers `[]` every other request when it is having a
+/// bad day, and an empty feed costs the user a manual refresh, so an empty
+/// answer is asked for again before it is believed.
+fn fetch_with_retry(
+    http: &Http,
+    config: &Config,
+    query: &[(&str, &str)],
+    key: &str,
+) -> Result<String, CoreError> {
+    let mut body = String::new();
+    for attempt in 1..=EMPTY_FEED_ATTEMPTS {
+        body = http.get_text(&config.github.trending_url, query)?;
+        if !parse_trending(&body, config)?.is_empty() {
+            break;
+        }
+        tracing::warn!(key, attempt, "the trending feed came back empty, asking again");
+    }
+    Ok(body)
 }
 
 pub fn cached(
