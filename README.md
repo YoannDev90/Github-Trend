@@ -69,7 +69,8 @@ for pacman/apt/dnf/zypper and installs them, which is what normally makes the
 first launch fail (`libasound.so.2`, `libGL.so.1`).
 
 Prefer a file? Grab it from the same tag: `github-trend-<sha>-linux.deb`,
-`github-trend-<sha>-linux.tar.gz`, `github-trend-<sha>-android.apk`.
+`github-trend-<sha>-linux.rpm` (Fedora, openSUSE), `github-trend-<sha>-linux.tar.gz`,
+`github-trend-<sha>-android.apk`.
 
 From a checkout, the same script installs a local build:
 
@@ -90,8 +91,8 @@ distribution instead of failing mysteriously at startup.
 The desktop bundles are Linux x86_64 only: jpackage cannot cross-build a JRE.
 Android ships one `.so` per ABI, so the APK runs on `arm64-v8a` and `x86_64`.
 
-The `.deb` and the tarball hold the same tree; the tarball is the one for
-non-Debian systems (Arch, Fedora). If the window stays blank on a machine
+The `.deb`, the `.rpm` and the tarball hold the same tree; the tarball is the
+one for distributions without a native package, or when the script is preferred. If the window stays blank on a machine
 without working GL, force software rendering by adding
 `java-options=-Dskiko.renderApi=SOFTWARE` to `lib/app/GithubTrend.cfg`.
 

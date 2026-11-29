@@ -35,8 +35,9 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Install the deb packaging helper
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq fakeroot
+      # fakeroot writes the .deb, rpmbuild the .rpm; jpackage needs both binaries.
+      - name: Install the Linux packaging helpers
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fakeroot rpm
 
       # Tests live in CI, which runs on every push. This job only produces the
       # preview builds, so it skips them and saves a few minutes.
@@ -45,7 +46,8 @@ jobs:
           # createDistributable is listed explicitly: packageDeb only writes the
           # .deb, it does not leave the app image the tarball is made from.
           ./gradlew :composeApp:createDistributable \
-                    :composeApp:packageDeb :androidApp:assembleRelease \
+                    :composeApp:packageDeb :composeApp:packageRpm \
+                    :androidApp:assembleRelease \
                     -PrustProfile=release -PpreviewSigning=true --no-daemon
 
       - name: Collect artefacts
@@ -55,6 +57,7 @@ jobs:
           mkdir dist
           cp androidApp/build/outputs/apk/release/androidApp-release.apk "dist/github-trend-$sha-android.apk"
           cp composeApp/build/compose/binaries/main/deb/*.deb "dist/github-trend-$sha-linux.deb"
+          cp composeApp/build/compose/binaries/main/rpm/*.rpm "dist/github-trend-$sha-linux.rpm"
           cp scripts/install.sh dist/install.sh
           tar -czf "dist/github-trend-$sha-linux.tar.gz" \
             -C composeApp/build/compose/binaries/main/app GithubTrend
@@ -174,6 +177,7 @@ jobs:
             Signed with the debug key, so Android warns about an unknown source
             and it cannot replace a Play Store install.
           - \`github-trend-$sha-linux.deb\` — \`sudo dpkg -i\`.
+          - \`github-trend-$sha-linux.rpm\` — \`sudo rpm -i\` (Fedora, openSUSE).
           - \`github-trend-$sha-linux.tar.gz\` — untar and run
             \`GithubTrend/bin/GithubTrend\`.
 

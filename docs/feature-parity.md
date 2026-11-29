@@ -164,7 +164,7 @@ Légende : ✅ parité · ⭐ mieux qu'avant · ⚠️ partiel ou différent · 
 |---|---|---|---|
 | Linux DEB | oui | oui | ✅ |
 | Linux tarball + script d'installation | oui | oui | ✅ |
-| Linux RPM | oui | ❌ | ❌ |
+| Linux RPM | oui | oui, `packageRpm` en CI | ✅ |
 | Linux AppImage | oui | ❌ | ❌ |
 | Arch PKGBUILD | oui | ❌ | ❌ |
 | Flatpak | manifeste présent | ❌ | ❌ |
@@ -188,8 +188,10 @@ Légende : ✅ parité · ⭐ mieux qu'avant · ⚠️ partiel ou différent · 
 
 ## 13. À récupérer, par ordre d'intérêt
 
-1. **Empaquetage** : RPM et AppImage d'abord (déjà couverts par `jpackage`),
-   Windows ensuite.
+1. **AppImage** — le tarball portable en tient lieu ; une vraie AppImage demande
+   `appimagetool`, donc un outil de plus dans la CI.
+2. **Windows et macOS** — `jpackage` sait produire `.msi` et `.dmg`, mais aucun
+   runner ne les construit ni ne les teste aujourd'hui.
 
 ## 14. Ce que le nouveau client apporte
 
