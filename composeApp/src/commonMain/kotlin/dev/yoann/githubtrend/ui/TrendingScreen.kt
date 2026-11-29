@@ -158,14 +158,24 @@ fun TrendingScreen(store: TrendingStore, account: AccountStore) {
             starred = accountState.isStarred(sheetRepo.fullName),
             watched = accountState.isWatched(sheetRepo.fullName),
             pending = accountState.isPending(sheetRepo.fullName),
-            onToggleStar = { account.toggleStar(sheetRepo) },
-            onToggleWatch = { account.toggleWatch(sheetRepo) },
+            showBanner = state.prefs.showBanners,
+            onToggleStar = { account.toggleStar(sheetRepo, state.prefs.confirmUnstar) },
+            onToggleWatch = { account.toggleWatch(sheetRepo, state.prefs.confirmUnwatch) },
             onOpenLists = { listRepo = sheetRepo },
             onHide = {
                 store.dismiss(sheetRepo)
                 store.closeSheet()
             },
             onClose = store::closeSheet,
+        )
+    }
+
+    account.confirmation?.let { pending ->
+        ConfirmActionDialog(
+            repoName = pending.repo.fullName,
+            star = pending.star,
+            onConfirm = account::confirmPending,
+            onDismiss = account::dismissConfirmation,
         )
     }
 
@@ -905,13 +915,13 @@ private fun RepoCard(
                         ActionToggle(
                             active = account.state.isStarred(repo.fullName),
                             enabled = !account.state.isPending(repo.fullName),
-                            onClick = { account.toggleStar(repo) },
+                            onClick = { account.toggleStar(repo, prefs.confirmUnstar) },
                         ) { tint, modifier -> StarGlyph(tint, modifier) }
                         Spacer(Modifier.width(6.dp))
                         ActionToggle(
                             active = account.state.isWatched(repo.fullName),
                             enabled = !account.state.isPending(repo.fullName),
-                            onClick = { account.toggleWatch(repo) },
+                            onClick = { account.toggleWatch(repo, prefs.confirmUnwatch) },
                         ) { tint, modifier -> EyeGlyph(tint, modifier) }
                         Spacer(Modifier.width(8.dp))
                     }

@@ -141,4 +141,12 @@
     <string name="log_levels_all">All</string>
     <string name="log_pause">Pause</string>
     <string name="log_resume">Resume</string>
+    <string name="show_banners">OpenGraph banners</string>
+    <string name="show_banners_hint">Show the repository card at the top of the detail.</string>
+    <string name="confirm_unstar">Ask before removing a star</string>
+    <string name="confirm_unwatch">Ask before stopping a watch</string>
+    <string name="confirm_unstar_title">Remove the star?</string>
+    <string name="confirm_unstar_body">%1$s leaves your starred repositories.</string>
+    <string name="confirm_unwatch_title">Stop watching?</string>
+    <string name="confirm_unwatch_body">You stop receiving notifications from %1$s.</string>
 </resources>

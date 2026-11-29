@@ -40,6 +40,9 @@ import dev.yoann.githubtrend.core.TrendingRepo
 import dev.yoann.githubtrend.resources.Res
 import dev.yoann.githubtrend.resources.age_days
 import dev.yoann.githubtrend.resources.age_hours
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
 import dev.yoann.githubtrend.resources.age_months
 import dev.yoann.githubtrend.resources.age_now
 import dev.yoann.githubtrend.resources.age_weeks
@@ -107,6 +110,7 @@ fun RepoSheet(
     starred: Boolean,
     watched: Boolean,
     pending: Boolean,
+    showBanner: Boolean,
     onToggleStar: () -> Unit,
     onToggleWatch: () -> Unit,
     onOpenLists: () -> Unit,
@@ -151,6 +155,7 @@ fun RepoSheet(
                         horizontalArrangement = Arrangement.spacedBy(32.dp),
                     ) {
                         Column(Modifier.weight(1.15f)) {
+                            if (showBanner) SheetBanner(repo)
                             SheetHeader(repo, facts, colors)
                             facts?.let {
                                 SheetCodeMix(it, colors, columns = 2)
@@ -174,6 +179,7 @@ fun RepoSheet(
                         .padding(horizontal = 22.dp)
                         .padding(bottom = 26.dp),
                 ) {
+                    if (showBanner) SheetBanner(repo)
                     SheetHeader(repo, facts, colors)
                     facts?.let {
                         SheetCodeMix(it, colors, columns = 1)
@@ -186,6 +192,28 @@ fun RepoSheet(
             }
         }
     }
+}
+
+/**
+ * GitHub's OpenGraph card for the repository: the one image that shows what the
+ * project looks like without leaving the app. It is drawn at the top of the
+ * sheet, cropped to a wide strip, and simply absent when the image fails.
+ */
+@Composable
+private fun SheetBanner(repo: TrendingRepo) {
+    val url = repo.bannerUrl?.takeIf { it.isNotBlank() } ?: return
+    Spacer(Modifier.height(18.dp))
+    AsyncImage(
+        model = url,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(160.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+    )
+    Spacer(Modifier.height(14.dp))
 }
 
 @Composable

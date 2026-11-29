@@ -32,6 +32,9 @@ data class AccountUiState(
     fun isPending(slug: String) = slug in pending
 }
 
+/** A toggle that waits for the user before it touches GitHub. */
+data class PendingConfirmation(val repo: TrendingRepo, val star: Boolean)
+
 /**
  * The GitHub account: device-flow sign-in, the stored session, and the
  * star/watch toggles.
@@ -44,6 +47,10 @@ class AccountStore(
     private val scope: CoroutineScope,
 ) {
     var state by mutableStateOf(AccountUiState())
+        private set
+
+    /** Set when dropping a star or a watch needs an explicit yes. */
+    var confirmation by mutableStateOf<PendingConfirmation?>(null)
         private set
 
     private var signInJob: Job? = null
@@ -130,19 +137,37 @@ class AccountStore(
     suspend fun saveLists(repo: TrendingRepo, listIds: List<String>) =
         gateway.setRepoLists(repo.owner, repo.repoName, listIds)
 
-    fun toggleStar(repo: TrendingRepo) = toggle(repo, star = true)
+    fun toggleStar(repo: TrendingRepo, confirm: Boolean = false) =
+        toggle(repo, star = true, confirm = confirm)
 
-    fun toggleWatch(repo: TrendingRepo) = toggle(repo, star = false)
+    fun toggleWatch(repo: TrendingRepo, confirm: Boolean = false) =
+        toggle(repo, star = false, confirm = confirm)
+
+    /** Runs the toggle the user just approved. */
+    fun confirmPending() {
+        val pending = confirmation ?: return
+        confirmation = null
+        toggle(pending.repo, star = pending.star, confirm = false)
+    }
+
+    fun dismissConfirmation() {
+        confirmation = null
+    }
 
     fun clearError() {
         if (state.error != null) state = state.copy(error = null)
     }
 
-    private fun toggle(repo: TrendingRepo, star: Boolean) {
+    private fun toggle(repo: TrendingRepo, star: Boolean, confirm: Boolean) {
         if (!state.signedIn || state.isPending(repo.fullName)) return
 
         val slug = repo.fullName
         val wanted = if (star) !state.isStarred(slug) else !state.isWatched(slug)
+        // Adding something is harmless; taking it away is what deserves a question.
+        if (!wanted && confirm) {
+            confirmation = PendingConfirmation(repo, star)
+            return
+        }
         val before = state
 
         state = if (star) {

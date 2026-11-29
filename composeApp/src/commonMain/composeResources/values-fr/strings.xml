@@ -141,4 +141,12 @@
     <string name="log_levels_all">Tous</string>
     <string name="log_pause">Pause</string>
     <string name="log_resume">Reprendre</string>
+    <string name="show_banners">Bannières OpenGraph</string>
+    <string name="show_banners_hint">Affiche la carte du dépôt en haut du détail.</string>
+    <string name="confirm_unstar">Demander avant de retirer une étoile</string>
+    <string name="confirm_unwatch">Demander avant d'arrêter de suivre</string>
+    <string name="confirm_unstar_title">Retirer l'étoile ?</string>
+    <string name="confirm_unstar_body">%1$s quitte vos dépôts étoilés.</string>
+    <string name="confirm_unwatch_title">Arrêter de suivre ?</string>
+    <string name="confirm_unwatch_body">Vous ne recevrez plus les notifications de %1$s.</string>
 </resources>

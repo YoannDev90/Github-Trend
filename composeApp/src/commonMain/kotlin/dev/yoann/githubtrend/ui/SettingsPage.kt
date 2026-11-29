@@ -66,6 +66,10 @@ import dev.yoann.githubtrend.resources.cache_size
 import dev.yoann.githubtrend.resources.cache_trending
 import dev.yoann.githubtrend.resources.cache_ttl
 import dev.yoann.githubtrend.resources.clear
+import dev.yoann.githubtrend.resources.confirm_unstar
+import dev.yoann.githubtrend.resources.confirm_unwatch
+import dev.yoann.githubtrend.resources.show_banners
+import dev.yoann.githubtrend.resources.show_banners_hint
 import dev.yoann.githubtrend.resources.data_dir
 import dev.yoann.githubtrend.resources.database_label
 import dev.yoann.githubtrend.resources.density
@@ -356,6 +360,22 @@ private fun FeedBody(prefs: Preferences, onChange: (Preferences) -> Unit) {
         hint = stringResource(Res.string.remember_period_hint),
         checked = prefs.rememberPeriod,
         onChange = { onChange(prefs.copy(rememberPeriod = it)) },
+    )
+    SwitchRow(
+        label = stringResource(Res.string.show_banners),
+        hint = stringResource(Res.string.show_banners_hint),
+        checked = prefs.showBanners,
+        onChange = { onChange(prefs.copy(showBanners = it)) },
+    )
+    SwitchRow(
+        label = stringResource(Res.string.confirm_unstar),
+        checked = prefs.confirmUnstar,
+        onChange = { onChange(prefs.copy(confirmUnstar = it)) },
+    )
+    SwitchRow(
+        label = stringResource(Res.string.confirm_unwatch),
+        checked = prefs.confirmUnwatch,
+        onChange = { onChange(prefs.copy(confirmUnwatch = it)) },
     )
     SubLabel(stringResource(Res.string.enrichment))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
