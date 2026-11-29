@@ -67,11 +67,18 @@ val cargoTasks = requestedAbis.map { abi ->
         // The NDK is only needed when this task runs, so a machine without it
         // can still build and test the desktop app.
         doFirst {
-            // Idempotent and cheap when the target is already installed; when
-            // rustup is absent, cargo reports the missing std itself.
-            runCatching {
-                ProcessBuilder("rustup", "target", "add", target).inheritIO().start().waitFor()
+            // Idempotent and cheap when the target is already installed. A
+            // dropped connection here leaves cargo complaining about a missing
+            // `core` crate, which reads like a code error, so try twice and
+            // say so when both attempts fail.
+            val added = (1..2).any { attempt ->
+                val code = runCatching {
+                    ProcessBuilder("rustup", "target", "add", target).inheritIO().start().waitFor()
+                }.getOrNull()
+                if (code != 0) logger.warn("rustup target add $target exited with $code (attempt $attempt)")
+                code == 0
             }
+            if (!added) logger.warn("rustup target add $target never succeeded; cargo may fail next")
             val bin = ndkBinDir ?: error(
                 "Android NDK $ndkVersion not found. Install it with " +
                     "`sdkmanager \"ndk;$ndkVersion\"` or point ANDROID_NDK_HOME at it."
