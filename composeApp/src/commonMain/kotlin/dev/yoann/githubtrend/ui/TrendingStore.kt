@@ -9,6 +9,7 @@ import dev.yoann.githubtrend.core.DataSource
 import dev.yoann.githubtrend.core.CacheStats
 import dev.yoann.githubtrend.core.CacheTable
 import dev.yoann.githubtrend.core.CoreInfo
+import dev.yoann.githubtrend.core.LanguageStat
 import dev.yoann.githubtrend.core.Preferences
 import dev.yoann.githubtrend.core.RepoFacts
 import dev.yoann.githubtrend.core.TrendingRepo
@@ -57,6 +58,8 @@ data class TrendingUiState(
         logLevel = "info",
     ),
     val stats: CacheStats? = null,
+    /** Catalogue languages ordered by measured usage, zeroes last. */
+    val languageStats: List<LanguageStat> = emptyList(),
     /** slug -> counters, licence, topics, language mix, dates. */
     val facts: Map<String, RepoFacts> = emptyMap(),
     /** slug of the repository whose detail sheet is open. */
@@ -69,6 +72,10 @@ data class TrendingUiState(
      */
     val languages: List<String>
         get() = (feedLanguages + selectedLanguages.toList() + catalog).distinct()
+
+    /** Every catalogue language, most used first; the rail follows this order. */
+    val railLanguages: List<LanguageStat>
+        get() = languageStats
 
     /** Phones keep a short chip row: the active choices plus the feed ones. */
     val quickLanguages: List<String>
@@ -160,6 +167,7 @@ class TrendingStore(
                     isLoading = false,
                     error = null,
                 )
+                loadCatalogue(force = true)
             } catch (error: CoreException) {
                 state = state.copy(
                     isLoading = false,
@@ -343,11 +351,16 @@ class TrendingStore(
         }
     }
 
-    private fun loadCatalogue() {
-        if (state.catalog.isNotEmpty()) return
+    private fun loadCatalogue(force: Boolean = false) {
+        if (!force && state.languageStats.isNotEmpty()) return
         scope.launch {
-            runCatching { gateway.languages() }.onSuccess { names ->
-                if (names.isNotEmpty()) state = state.copy(catalog = names)
+            runCatching { gateway.languageStats() }.onSuccess { stats ->
+                if (stats.isNotEmpty()) {
+                    state = state.copy(
+                        languageStats = stats,
+                        catalog = stats.map { it.language },
+                    )
+                }
             }
         }
     }

@@ -52,6 +52,22 @@ Gotchas learned the hard way:
 - Coordinates, window 1240x830 inside a 1440x960 screen: gear at (1255, 94),
   "Edit theme…" at (160, 268), "View the log" at (727, 353). Settings is a full
   page now, so nothing needs scrolling to be captured.
+- Avatars: the feed asks GitHub for `s=40`, so the core rewrites the query to
+  `s=160` (`text::avatar_url`). Anything smaller is visibly muddy at 22 dp.
+- Language ranking: GitHub has no endpoint that ranks languages, and the search
+  API allows ten requests a minute. `languages::usage` therefore counts what the
+  local caches already know (feed presence first, then detail bytes) and
+  `languages::ranked` appends the colours catalogue alphabetically behind a
+  rule in the rail.
+- Icons come from `compose.materialIconsExtended` (pinned 1.7.3 upstream). The
+  wrappers in `Glyphs.kt` keep the old names, so call sites did not move; sizes
+  were nudged +2 dp because Material icons keep a margin in their 24 dp box.
+- The window icon is set through `Window(icon = painterResource(...))`. Verify
+  it under a window manager (`openbox` on `:99`), not bare Xvfb: without a WM
+  there is no titlebar to look at, and `_NET_WM_ICON` is not set on X11.
+- The anonymous GitHub REST budget runs out fast on a shared IP; when detail
+  sheets come up empty, read the log for `API rate limit exceeded` before
+  suspecting the parser.
 - The trending endpoint occasionally answers with an empty array; the core logs
   that at warn. An empty screen with `count=0` at info was a silent failure
   before.

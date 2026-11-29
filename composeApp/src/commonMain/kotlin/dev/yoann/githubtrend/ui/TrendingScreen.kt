@@ -1,6 +1,7 @@
 package dev.yoann.githubtrend.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -74,6 +75,7 @@ import dev.yoann.githubtrend.resources.empty_body
 import dev.yoann.githubtrend.resources.empty_title
 import dev.yoann.githubtrend.resources.error_title
 import dev.yoann.githubtrend.resources.languages
+import dev.yoann.githubtrend.resources.logo
 import dev.yoann.githubtrend.resources.no_results
 import dev.yoann.githubtrend.resources.open
 import dev.yoann.githubtrend.resources.period
@@ -96,6 +98,7 @@ import dev.yoann.githubtrend.resources.search_placeholder
 import dev.yoann.githubtrend.resources.source_cache
 import dev.yoann.githubtrend.resources.source_network
 import dev.yoann.githubtrend.resources.source_stale
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 private val CardShape = RoundedCornerShape(14.dp)
@@ -215,13 +218,11 @@ private fun FilterRail(
         modifier.background(MaterialTheme.colorScheme.surface).padding(horizontal = 16.dp, vertical = 18.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(26.dp).clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                StarGlyph(MaterialTheme.colorScheme.primary, Modifier.size(14.dp))
-            }
+            Image(
+                painter = painterResource(Res.drawable.logo),
+                contentDescription = null,
+                modifier = Modifier.size(26.dp).clip(RoundedCornerShape(7.dp)),
+            )
             Spacer(Modifier.width(10.dp))
             Text(
                 "GitHub Trend",
@@ -246,13 +247,14 @@ private fun FilterRail(
 
         var languageQuery by remember { mutableStateOf("") }
         val needle = languageQuery.trim()
-        // The rail opens on the languages the feed actually uses. The 700-name
-        // catalogue is only worth showing once you search for something.
-        val railLanguages = if (needle.isEmpty()) {
-            state.quickLanguages
-        } else {
-            state.languages.filter { it.contains(needle, ignoreCase = true) }
+        // The core ranks the whole catalogue by measured usage, so the rail can
+        // list every language: what the feed uses first, then what the cache has
+        // seen, then the rest alphabetically behind a rule.
+        val railLanguages = state.railLanguages.filter {
+            needle.isEmpty() || it.language.contains(needle, ignoreCase = true)
         }
+        val usedLanguages = railLanguages.filter { it.feed > 0u || it.bytes > 0uL }
+        val unusedLanguages = railLanguages.filter { it.feed == 0u && it.bytes == 0uL }
         LanguageFilterField(languageQuery) { languageQuery = it }
         Spacer(Modifier.height(6.dp))
 
@@ -266,19 +268,46 @@ private fun FilterRail(
                     onClick = onClearLanguages,
                 )
             }
-            items(railLanguages, key = { it }) { language ->
+            items(usedLanguages, key = { it.language }) { stat ->
+                val inFeed = state.repos.count { it.language == stat.language }
                 LanguageRow(
-                    label = language,
-                    selected = language in state.selectedLanguages,
-                    count = state.repos.count { it.language == language },
-                    accent = parseHexColor(state.colors[language]) ?: MaterialTheme.colorScheme.primary,
-                    onClick = { onToggleLanguage(language) },
+                    label = stat.language,
+                    selected = stat.language in state.selectedLanguages,
+                    // The loaded feed is what is being filtered; behind it, the
+                    // cached feed count is what put the language on this rank.
+                    count = if (inFeed > 0) inFeed else stat.feed.toInt(),
+                    accent = parseHexColor(state.colors[stat.language])
+                        ?: MaterialTheme.colorScheme.primary,
+                    onClick = { onToggleLanguage(stat.language) },
+                )
+            }
+            if (unusedLanguages.isNotEmpty() && usedLanguages.isNotEmpty()) {
+                item { RailRule() }
+            }
+            items(unusedLanguages, key = { it.language }) { stat ->
+                LanguageRow(
+                    label = stat.language,
+                    selected = stat.language in state.selectedLanguages,
+                    count = 0,
+                    accent = parseHexColor(state.colors[stat.language])
+                        ?: MaterialTheme.colorScheme.primary,
+                    onClick = { onToggleLanguage(stat.language) },
                 )
             }
         }
 
         SourceFooter(state)
     }
+}
+
+/** Separates the languages the caches measured from the untouched catalogue. */
+@Composable
+private fun RailRule() {
+    Box(
+        Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp)
+            .height(1.dp)
+            .background(MaterialTheme.colorScheme.outlineVariant)
+    )
 }
 
 @Composable
@@ -782,7 +811,7 @@ private fun RepoCard(
                         }
                     }
 
-                    StarGlyph(scheme.onSurfaceVariant, Modifier.size(12.dp))
+                    StarGlyph(scheme.onSurfaceVariant, Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
                     Text(
                         compactCount(repo.stars.toLong()),
@@ -790,7 +819,7 @@ private fun RepoCard(
                         color = scheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.width(14.dp))
-                    ForkGlyph(scheme.onSurfaceVariant, Modifier.size(12.dp))
+                    ForkGlyph(scheme.onSurfaceVariant, Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
                     Text(
                         compactCount(repo.forks.toLong()),
@@ -801,13 +830,13 @@ private fun RepoCard(
                     Spacer(Modifier.weight(1f))
 
                     if (prefs.showAvatars && repo.builders.isNotEmpty()) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             repo.builders.take(5).forEach { builder ->
                                 AsyncImage(
                                     model = builder.avatarUrl,
                                     contentDescription = builder.login,
                                     contentScale = ContentScale.Crop,
-                                    modifier = Modifier.size(18.dp).clip(CircleShape).border(
+                                    modifier = Modifier.size(22.dp).clip(CircleShape).border(
                                         1.dp,
                                         scheme.outlineVariant,
                                         CircleShape,
@@ -852,7 +881,7 @@ private fun RepoCard(
                         onClick = { uriHandler.openUri(repo.repositoryUrl) },
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                     ) {
-                        OpenGlyph(scheme.primary, Modifier.size(11.dp))
+                        OpenGlyph(scheme.primary, Modifier.size(13.dp))
                         Spacer(Modifier.width(5.dp))
                         Text(stringResource(Res.string.open), style = MaterialTheme.typography.labelMedium)
                     }

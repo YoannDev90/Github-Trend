@@ -38,11 +38,13 @@ jobs:
       - name: Install the deb packaging helper
         run: sudo apt-get update -qq && sudo apt-get install -y -qq fakeroot
 
-      - name: Tests, desktop package and preview APK
+      # Tests live in CI, which runs on every push. This job only produces the
+      # preview builds, so it skips them and saves a few minutes.
+      - name: Desktop package and preview APK
         run: |
           # createDistributable is listed explicitly: packageDeb only writes the
           # .deb, it does not leave the app image the tarball is made from.
-          ./gradlew :composeApp:desktopTest :composeApp:createDistributable \
+          ./gradlew :composeApp:createDistributable \
                     :composeApp:packageDeb :androidApp:assembleRelease \
                     -PrustProfile=release -PpreviewSigning=true --no-daemon
 

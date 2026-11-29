@@ -33,6 +33,11 @@ Desktop and mobile client for GitHub Trending. Rust core, Compose Multiplatform 
   remaining quota, a panic hook, and a live viewer on the settings page
 - Instant paint from the local SQLite cache, then refresh in the background
 - Honest source badge: live, cached, or offline copy when the network fails
+- Every GitHub language in the filter rail, ranked by what the caches have seen
+  (feed presence first, then code volume from the detail sheets) and the rest
+  alphabetically behind a rule
+- Material icons, the real app logo in the sidebar, the window titlebar and the
+  launcher, and 160 px avatars so the faces stay readable at 22 dp
 - Adaptive layout: side rail on wide windows, stacked filters on phones
 - English and French UI strings
 
