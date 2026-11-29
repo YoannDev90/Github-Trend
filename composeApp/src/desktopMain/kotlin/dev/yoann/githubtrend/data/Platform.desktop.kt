@@ -48,3 +48,11 @@ actual fun copyToClipboard(text: String) {
     Toolkit.getDefaultToolkit().systemClipboard
         .setContents(StringSelection(text), null)
 }
+
+actual fun platformDescription(): String {
+    val os = System.getProperty("os.name").orEmpty()
+    val version = System.getProperty("os.version").orEmpty()
+    val arch = System.getProperty("os.arch").orEmpty()
+    val runtime = System.getProperty("java.version").orEmpty()
+    return "$os $version ($arch) · JVM $runtime"
+}

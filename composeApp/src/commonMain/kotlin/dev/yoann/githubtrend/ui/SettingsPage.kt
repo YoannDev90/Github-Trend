@@ -37,10 +37,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.yoann.githubtrend.data.platformDescription
 import dev.yoann.githubtrend.data.readTextFile
 import dev.yoann.githubtrend.data.saveTextFile
 import dev.yoann.githubtrend.core.CacheStats
@@ -579,12 +581,36 @@ private fun NetworkBody(prefs: Preferences, onChange: (Preferences) -> Unit) {
     }
 }
 
+/** Where the project lives: the three pages a user actually opens. */
+private val PROJECT_LINKS = listOf(
+    "GitHub" to "https://github.com/YoannDev90/Github-Trend",
+    "Issues" to "https://github.com/YoannDev90/Github-Trend/issues",
+    "Releases" to "https://github.com/YoannDev90/Github-Trend/releases",
+)
+
 @Composable
 private fun AboutBody(info: CoreInfo?, appVersion: String) {
+    val uriHandler = LocalUriHandler.current
     Text(
         stringResource(Res.string.version, appVersion),
         style = MaterialTheme.typography.bodySmall,
     )
+    Text(
+        platformDescription(),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Spacer(Modifier.height(10.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        PROJECT_LINKS.forEach { (label, url) ->
+            TextButton(
+                onClick = { uriHandler.openUri(url) },
+                contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
+            ) {
+                Text(label, style = MaterialTheme.typography.labelMedium)
+            }
+        }
+    }
     info?.let { paths ->
         Spacer(Modifier.height(10.dp))
         SubLabel(stringResource(Res.string.paths))

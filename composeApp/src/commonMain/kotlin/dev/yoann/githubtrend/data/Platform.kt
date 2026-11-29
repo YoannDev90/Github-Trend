@@ -19,3 +19,6 @@ expect suspend fun readTextFile(): String?
 
 /** Puts text on the system clipboard; there is no clipboard API in common code. */
 expect fun copyToClipboard(text: String)
+
+/** OS, architecture and runtime, for the about card. */
+expect fun platformDescription(): String

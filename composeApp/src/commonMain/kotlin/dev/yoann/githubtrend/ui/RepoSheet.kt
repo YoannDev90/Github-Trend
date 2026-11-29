@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -23,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -56,6 +58,7 @@ import dev.yoann.githubtrend.resources.created_label
 import dev.yoann.githubtrend.resources.details
 import dev.yoann.githubtrend.resources.dismiss
 import dev.yoann.githubtrend.resources.forks_label
+import dev.yoann.githubtrend.resources.homepage
 import dev.yoann.githubtrend.resources.issues_label
 import dev.yoann.githubtrend.resources.no_release
 import dev.yoann.githubtrend.resources.open
@@ -249,6 +252,17 @@ private fun SheetHeader(repo: TrendingRepo, facts: RepoFacts?, colors: Map<Strin
             style = MaterialTheme.typography.bodyMedium,
             color = scheme.onSurfaceVariant,
         )
+    }
+
+    facts?.homepage?.takeIf { it.isNotBlank() }?.let { homepage ->
+        val uriHandler = LocalUriHandler.current
+        Spacer(Modifier.height(8.dp))
+        TextButton(
+            onClick = { uriHandler.openUri(homepage) },
+            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
+        ) {
+            Text(stringResource(Res.string.homepage), style = MaterialTheme.typography.labelMedium)
+        }
     }
 }
 

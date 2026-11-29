@@ -5,8 +5,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,8 +26,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -42,10 +43,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,7 +51,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.SpanStyle
@@ -70,10 +75,11 @@ import dev.yoann.githubtrend.core.RepoFacts
 import dev.yoann.githubtrend.core.TrendingRepo
 import dev.yoann.githubtrend.resources.Res
 import dev.yoann.githubtrend.resources.all_languages
-import dev.yoann.githubtrend.resources.filter_languages
 import dev.yoann.githubtrend.resources.empty_body
 import dev.yoann.githubtrend.resources.empty_title
 import dev.yoann.githubtrend.resources.error_title
+import dev.yoann.githubtrend.resources.filter_languages
+import dev.yoann.githubtrend.resources.hidden_count
 import dev.yoann.githubtrend.resources.languages
 import dev.yoann.githubtrend.resources.logo
 import dev.yoann.githubtrend.resources.no_results
@@ -84,20 +90,19 @@ import dev.yoann.githubtrend.resources.range_month
 import dev.yoann.githubtrend.resources.range_today
 import dev.yoann.githubtrend.resources.range_week
 import dev.yoann.githubtrend.resources.refresh
-import dev.yoann.githubtrend.resources.hidden_count
 import dev.yoann.githubtrend.resources.repo_count
 import dev.yoann.githubtrend.resources.restore
+import dev.yoann.githubtrend.resources.retry
+import dev.yoann.githubtrend.resources.search_placeholder
+import dev.yoann.githubtrend.resources.source_cache
+import dev.yoann.githubtrend.resources.source_network
+import dev.yoann.githubtrend.resources.source_stale
 import dev.yoann.githubtrend.resources.updated_days
 import dev.yoann.githubtrend.resources.updated_hours
 import dev.yoann.githubtrend.resources.updated_months
 import dev.yoann.githubtrend.resources.updated_weeks
 import dev.yoann.githubtrend.resources.updated_years
 import dev.yoann.githubtrend.resources.updated_yesterday
-import dev.yoann.githubtrend.resources.retry
-import dev.yoann.githubtrend.resources.search_placeholder
-import dev.yoann.githubtrend.resources.source_cache
-import dev.yoann.githubtrend.resources.source_network
-import dev.yoann.githubtrend.resources.source_stale
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -191,8 +196,51 @@ fun TrendingScreen(store: TrendingStore, account: AccountStore) {
         )
     }
 
+    val searchFocus = remember { FocusRequester() }
+    val rootFocus = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) { runCatching { rootFocus.requestFocus() } }
+
     BoxWithConstraints(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+        Modifier.fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .focusRequester(rootFocus)
+            .focusable()
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when {
+                    event.isCtrlPressed && event.key == Key.F -> {
+                        searchFocus.requestFocus()
+                        true
+                    }
+
+                    event.isCtrlPressed && event.key == Key.R -> {
+                        store.refresh(force = true)
+                        true
+                    }
+
+                    event.key == Key.Escape -> when {
+                        state.sheet != null -> {
+                            store.closeSheet()
+                            true
+                        }
+
+                        showHidden -> {
+                            showHidden = false
+                            true
+                        }
+
+                        state.query.isNotEmpty() -> {
+                            store.setQuery("")
+                            true
+                        }
+
+                        else -> false
+                    }
+
+                    else -> false
+                }
+            }
     ) {
         val wide = maxWidth >= 900.dp
         if (wide) {
@@ -200,6 +248,7 @@ fun TrendingScreen(store: TrendingStore, account: AccountStore) {
                 FilterRail(
                     state = state,
                     modifier = Modifier.width(300.dp).fillMaxHeight(),
+                    searchFocus = searchFocus,
                     onQueryChange = store::setQuery,
                     onRangeChange = store::selectRange,
                     onToggleLanguage = store::toggleLanguage,
@@ -209,6 +258,7 @@ fun TrendingScreen(store: TrendingStore, account: AccountStore) {
                 TrendingContent(
                     state = state,
                     modifier = Modifier.weight(1f).fillMaxHeight(),
+                    searchFocus = searchFocus,
                     onRefresh = { store.refresh(force = true) },
                     onQueryChange = store::setQuery,
                     onRangeChange = store::selectRange,
@@ -227,6 +277,7 @@ fun TrendingScreen(store: TrendingStore, account: AccountStore) {
                 TrendingContent(
                     state = state,
                     modifier = Modifier.fillMaxSize(),
+                    searchFocus = searchFocus,
                     onRefresh = { store.refresh(force = true) },
                     onQueryChange = store::setQuery,
                     onRangeChange = store::selectRange,
@@ -248,6 +299,7 @@ fun TrendingScreen(store: TrendingStore, account: AccountStore) {
 private fun FilterRail(
     state: TrendingUiState,
     modifier: Modifier,
+    searchFocus: FocusRequester,
     onQueryChange: (String) -> Unit,
     onRangeChange: (TimeRange) -> Unit,
     onToggleLanguage: (String) -> Unit,
@@ -271,7 +323,7 @@ private fun FilterRail(
         }
 
         Spacer(Modifier.height(18.dp))
-        SearchField(state.query, onQueryChange)
+        SearchField(state.query, onQueryChange, searchFocus)
         Spacer(Modifier.height(20.dp))
 
         RailLabel(stringResource(Res.string.period))
@@ -477,6 +529,7 @@ private fun SourceBadge(source: DataSource?) {
 private fun TrendingContent(
     state: TrendingUiState,
     modifier: Modifier,
+    searchFocus: FocusRequester,
     onRefresh: () -> Unit,
     onQueryChange: (String) -> Unit,
     onRangeChange: (TimeRange) -> Unit,
@@ -553,7 +606,7 @@ private fun TrendingContent(
             }
 
             if (compact) {
-                SearchField(state.query, onQueryChange)
+                SearchField(state.query, onQueryChange, searchFocus)
                 Spacer(Modifier.height(10.dp))
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -648,12 +701,16 @@ private fun LanguageFilterField(value: String, onValueChange: (String) -> Unit) 
 }
 
 @Composable
-private fun SearchField(value: String, onValueChange: (String) -> Unit) {
+private fun SearchField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    focus: FocusRequester,
+) {
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         singleLine = true,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().focusRequester(focus),
         shape = RoundedCornerShape(10.dp),
         placeholder = {
             Text(stringResource(Res.string.search_placeholder), style = MaterialTheme.typography.bodySmall)

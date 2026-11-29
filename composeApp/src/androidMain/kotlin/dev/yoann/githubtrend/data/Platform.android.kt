@@ -49,3 +49,8 @@ actual fun copyToClipboard(text: String) {
     val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return
     clipboard.setPrimaryClip(ClipData.newPlainText("GitHub Trend", text))
 }
+
+actual fun platformDescription(): String {
+    val arch = android.os.Build.SUPPORTED_ABIS.firstOrNull().orEmpty()
+    return "Android ${android.os.Build.VERSION.RELEASE} ($arch) · SDK ${android.os.Build.VERSION.SDK_INT}"
+}
