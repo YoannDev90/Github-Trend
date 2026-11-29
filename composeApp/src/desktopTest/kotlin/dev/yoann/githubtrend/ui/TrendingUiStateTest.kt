@@ -56,13 +56,19 @@ class TrendingUiStateTest {
         val state = TrendingUiState(repos = repos, selectedLanguages = setOf("Rust", "Go"))
 
         assertEquals(listOf("rust-lang/rust", "golang/go"), state.visibleRepos.map { it.fullName })
-        assertEquals(null, state.fetchLanguage ?: null)
+        assertEquals(listOf("Go", "Rust"), state.fetchLanguages)
     }
 
     @Test
     fun a_single_language_is_fetched_from_the_server() {
         val state = TrendingUiState(selectedLanguages = setOf("Rust"))
-        assertEquals("Rust", state.fetchLanguage)
+        assertEquals(listOf("Rust"), state.fetchLanguages)
+    }
+
+    @Test
+    fun every_selected_language_is_asked_for_separately() {
+        val state = TrendingUiState(selectedLanguages = setOf("Rust", "Swift", "Go"))
+        assertEquals(listOf("Go", "Rust", "Swift"), state.fetchLanguages)
     }
 
     private fun repo(language: String, fullName: String): TrendingRepo {

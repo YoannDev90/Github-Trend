@@ -89,11 +89,8 @@ data class TrendingUiState(
     val quickLanguages: List<String>
         get() = (selectedLanguages.toList() + feedLanguages).distinct()
 
-    /**
-     * The feed is fetched per language. One choice goes to the server, several
-     * come back as the full feed and are narrowed down here.
-     */
-    val fetchLanguage: String? get() = selectedLanguages.singleOrNull()
+    /** One request per language; the core merges them. */
+    val fetchLanguages: List<String> get() = selectedLanguages.sorted()
 
     val hiddenCount: Int get() = dismissed.size
 
@@ -172,7 +169,7 @@ class TrendingStore(
             try {
                 val result = gateway.trending(
                     since = snapshot.since.apiValue,
-                    language = snapshot.fetchLanguage,
+                    languages = snapshot.fetchLanguages,
                     force = force,
                 )
                 state = state.copy(
@@ -412,7 +409,7 @@ class TrendingStore(
     private fun paintFromCache() {
         val snapshot = state
         scope.launch {
-            val cached = runCatching { gateway.cachedTrending(snapshot.since.apiValue, snapshot.fetchLanguage) }
+            val cached = runCatching { gateway.cachedTrending(snapshot.since.apiValue, snapshot.fetchLanguages) }
                 .getOrDefault(emptyList())
             if (cached.isEmpty() || state.since != snapshot.since ||
                 state.selectedLanguages != snapshot.selectedLanguages

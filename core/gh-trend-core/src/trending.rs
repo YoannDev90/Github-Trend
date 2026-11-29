@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use serde::Deserialize;
 
@@ -38,7 +38,185 @@ fn normalise(value: Option<&str>) -> String {
         .to_string()
 }
 
-pub fn fetch(
+/// The periods one call has to cover. "all" is not a period the upstream
+/// knows: it answers with the daily feed, which is why "all time" used to show
+/// exactly the daily list. The union of the three real periods is what the
+/// label promises.
+fn periods(since: Option<&str>) -> Vec<Option<&str>> {
+    match since.map(str::trim).filter(|value| !value.is_empty()) {
+        Some("all") => vec![Some("daily"), Some("weekly"), Some("monthly")],
+        other => vec![other],
+    }
+}
+
+/// Past this many requests, a wide language selection is collapsed back to the
+/// global feed instead of being turned into a burst of calls.
+const MAX_REQUESTS: usize = 12;
+
+fn combinations<'a>(
+    since: Option<&'a str>,
+    languages: &'a [String],
+) -> Vec<(Option<&'a str>, Option<&'a str>)> {
+    let periods = periods(since);
+    let mut langs: Vec<Option<&'a str>> = languages
+        .iter()
+        .map(|language| Some(language.trim()))
+        .filter(|language| language.is_some_and(|value| !value.is_empty()))
+        .collect();
+    if langs.is_empty() {
+        langs.push(None);
+    }
+    if periods.len() * langs.len() > MAX_REQUESTS {
+        tracing::info!(
+            languages = langs.len(),
+            requests = periods.len() * langs.len(),
+            "language selection too wide to fetch one by one, asking for the global feed"
+        );
+        return periods.into_iter().map(|period| (period, None)).collect();
+    }
+    periods
+        .into_iter()
+        .flat_map(|period| langs.iter().map(move |language| (period, *language)))
+        .collect()
+}
+
+/// Runs one call per combination, four at a time. A multi-language feed is a
+/// handful of round trips, and doing them in sequence made the list crawl in.
+/// Results keep their combination order; a panicking worker simply loses its
+/// share instead of taking the whole feed down.
+fn fan_out<T, F>(combos: &[(Option<&str>, Option<&str>)], call: F) -> Vec<Result<T, CoreError>>
+where
+    T: Send,
+    F: Fn(Option<&str>, Option<&str>) -> Result<T, CoreError> + Sync,
+{
+    let workers = combos.len().min(4);
+    if workers <= 1 {
+        return combos
+            .iter()
+            .map(|(since, language)| call(*since, *language))
+            .collect();
+    }
+
+    let mut slots: Vec<Option<Result<T, CoreError>>> = combos.iter().map(|_| None).collect();
+    std::thread::scope(|scope| {
+        let chunk = combos.len().div_ceil(workers);
+        let handles: Vec<_> = combos
+            .chunks(chunk)
+            .map(|slice| {
+                let call = &call;
+                scope.spawn(move || {
+                    slice
+                        .iter()
+                        .map(|(since, language)| call(*since, *language))
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        for (offset, handle) in handles.into_iter().enumerate() {
+            if let Ok(results) = handle.join() {
+                for (index, result) in results.into_iter().enumerate() {
+                    slots[offset * chunk + index] = Some(result);
+                }
+            }
+        }
+    });
+    slots.into_iter().flatten().collect()
+}
+
+fn merged_source(sources: &[DataSource]) -> DataSource {
+    if sources.contains(&DataSource::Network) {
+        DataSource::Network
+    } else if sources.contains(&DataSource::Cache) {
+        DataSource::Cache
+    } else {
+        DataSource::StaleCache
+    }
+}
+
+/// The feed for a period and a language selection: one request per combination,
+/// merged and deduplicated by repository, first period winning.
+pub fn fetch_many(
+    db: &Db,
+    http: &Http,
+    config: &Config,
+    since: Option<&str>,
+    languages: &[String],
+    force: bool,
+) -> Result<TrendingResult, CoreError> {
+    let combos = combinations(since, languages);
+    let outcomes = fan_out(&combos, |since, language| {
+        fetch(db, http, config, since, language, force)
+    });
+
+    let result = merge(outcomes);
+    tracing::debug!(
+        requests = combos.len(),
+        repos = result.as_ref().map(|merged| merged.repos.len()).unwrap_or(0),
+        "trending batch merged"
+    );
+    result
+}
+
+/// Concatenates the per-request feeds, keeping the first occurrence of a
+/// repository. One failed request does not sink the batch, unless nothing at
+/// all came back.
+fn merge(outcomes: Vec<Result<TrendingResult, CoreError>>) -> Result<TrendingResult, CoreError> {
+    let mut repos: Vec<TrendingRepo> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
+    let mut sources: Vec<DataSource> = Vec::new();
+    let mut failures: Vec<CoreError> = Vec::new();
+
+    for outcome in outcomes {
+        match outcome {
+            Ok(result) => {
+                sources.push(result.source);
+                for repo in result.repos {
+                    if seen.insert(repo.full_name.to_lowercase()) {
+                        repos.push(repo);
+                    }
+                }
+            }
+            Err(err) => {
+                tracing::warn!(%err, "one request of the trending batch failed");
+                failures.push(err);
+            }
+        }
+    }
+
+    if repos.is_empty() && !failures.is_empty() {
+        return Err(failures.swap_remove(0));
+    }
+    Ok(TrendingResult {
+        repos,
+        source: merged_source(&sources),
+    })
+}
+
+/// What the cache holds for a period and a language selection, expired or not.
+pub fn cached_many(
+    db: &Db,
+    config: &Config,
+    since: Option<&str>,
+    languages: &[String],
+) -> Result<Vec<TrendingRepo>, CoreError> {
+    let mut repos: Vec<TrendingRepo> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
+    for (since, language) in combinations(since, languages) {
+        match cached(db, config, since, language) {
+            Ok(found) => {
+                for repo in found {
+                    if seen.insert(repo.full_name.to_lowercase()) {
+                        repos.push(repo);
+                    }
+                }
+            }
+            Err(err) => tracing::warn!(%err, "ignoring unreadable cached feed"),
+        }
+    }
+    Ok(repos)
+}
+
+fn fetch(
     db: &Db,
     http: &Http,
     config: &Config,
@@ -290,5 +468,119 @@ mod tests {
         assert_eq!(result.source, DataSource::Cache);
         assert_eq!(result.repos.len(), 1);
         assert_eq!(result.repos[0].stars_gained, 5);
+    }
+
+    fn repo(full_name: &str) -> TrendingRepo {
+        TrendingRepo {
+            full_name: full_name.to_string(),
+            owner: full_name.split('/').next().unwrap_or_default().to_string(),
+            repo_name: full_name.split('/').nth(1).unwrap_or_default().to_string(),
+            repository_url: format!("https://github.com/{full_name}"),
+            description: None,
+            language: Some("Swift".to_string()),
+            stars: 10,
+            forks: 1,
+            stars_gained: 5,
+            stars_gained_label: None,
+            banner_url: None,
+            builders: Vec::new(),
+        }
+    }
+
+    fn feed(source: DataSource, names: &[&str]) -> Result<TrendingResult, CoreError> {
+        Ok(TrendingResult {
+            repos: names.iter().map(|name| repo(name)).collect(),
+            source,
+        })
+    }
+
+    #[test]
+    fn all_time_covers_the_three_real_periods() {
+        assert_eq!(
+            vec![Some("daily"), Some("weekly"), Some("monthly")],
+            periods(Some("all"))
+        );
+        assert_eq!(vec![Some("daily")], periods(Some("daily")));
+        assert_eq!(vec![None], periods(None));
+    }
+
+    #[test]
+    fn a_language_selection_becomes_one_request_each() {
+        let languages = vec!["Swift".to_string(), "Rust".to_string()];
+        let combos = combinations(Some("daily"), &languages);
+
+        assert_eq!(2, combos.len());
+        assert_eq!((Some("daily"), Some("Swift")), combos[0]);
+        assert_eq!((Some("daily"), Some("Rust")), combos[1]);
+    }
+
+    #[test]
+    fn no_language_asks_for_the_global_feed() {
+        assert_eq!(
+            vec![(Some("daily"), None)],
+            combinations(Some("daily"), &[])
+        );
+        assert_eq!(
+            vec![
+                (Some("daily"), None),
+                (Some("weekly"), None),
+                (Some("monthly"), None)
+            ],
+            combinations(Some("all"), &[])
+        );
+    }
+
+    #[test]
+    fn a_wide_selection_falls_back_to_the_global_feed() {
+        let languages: Vec<String> = (0..8).map(|index| format!("Lang{index}")).collect();
+        let combos = combinations(Some("all"), &languages);
+
+        assert_eq!(3, combos.len(), "8 languages times 3 periods is over the cap");
+        assert!(combos.iter().all(|(_, language)| language.is_none()));
+    }
+
+    #[test]
+    fn the_same_repository_appears_once() {
+        let merged = merge(vec![
+            feed(DataSource::Network, &["a/one", "b/two"]),
+            feed(DataSource::Network, &["B/Two", "c/three"]),
+        ])
+        .expect("merged feed");
+
+        let names: Vec<&str> = merged.repos.iter().map(|r| r.full_name.as_str()).collect();
+        assert_eq!(vec!["a/one", "b/two", "c/three"], names);
+    }
+
+    #[test]
+    fn a_failed_request_does_not_sink_the_others() {
+        let merged = merge(vec![
+            feed(DataSource::Cache, &["a/one"]),
+            Err(CoreError::Network {
+                detail: "boom".to_string(),
+            }),
+        ])
+        .expect("the surviving feed wins");
+
+        assert_eq!(1, merged.repos.len());
+        assert_eq!(DataSource::Cache, merged.source);
+    }
+
+    #[test]
+    fn an_empty_batch_with_failures_is_an_error() {
+        let merged = merge(vec![Err(CoreError::Network {
+                detail: "boom".to_string(),
+            })]);
+        assert!(merged.is_err());
+    }
+
+    #[test]
+    fn a_mixed_batch_reports_the_freshest_source() {
+        let merged = merge(vec![
+            feed(DataSource::Cache, &["a/one"]),
+            feed(DataSource::Network, &["b/two"]),
+        ])
+        .expect("merged feed");
+
+        assert_eq!(DataSource::Network, merged.source);
     }
 }

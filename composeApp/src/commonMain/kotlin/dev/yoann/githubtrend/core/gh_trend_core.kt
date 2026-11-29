@@ -846,7 +846,7 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_cached_contributors(`ptr`: Long,`slug`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_gh_trend_core_fn_method_ghtrendcore_cached_trending(`ptr`: Long,`since`: RustBuffer.ByValue,`language`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    external fun uniffi_gh_trend_core_fn_method_ghtrendcore_cached_trending(`ptr`: Long,`since`: RustBuffer.ByValue,`languages`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_clear_cache(`ptr`: Long,`table`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Long
@@ -862,7 +862,7 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_export_preferences(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_gh_trend_core_fn_method_ghtrendcore_fetch_trending(`ptr`: Long,`since`: RustBuffer.ByValue,`language`: RustBuffer.ByValue,`force`: Byte,uniffi_out_err: Pointer, 
+    external fun uniffi_gh_trend_core_fn_method_ghtrendcore_fetch_trending(`ptr`: Long,`since`: RustBuffer.ByValue,`languages`: RustBuffer.ByValue,`force`: Byte,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_import_preferences(`ptr`: Long,`json`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -1043,7 +1043,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_cached_contributors() and 0xFFFF) != 57093) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_cached_trending() and 0xFFFF) != 11234) {
+    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_cached_trending() and 0xFFFF) != 27519) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_clear_cache() and 0xFFFF) != 30285) {
@@ -1067,7 +1067,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_export_preferences() and 0xFFFF) != 39512) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_fetch_trending() and 0xFFFF) != 36830) {
+    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_fetch_trending() and 0xFFFF) != 1182) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_import_preferences() and 0xFFFF) != 62266) {
@@ -1596,7 +1596,7 @@ public interface GhTrendCoreInterface {
      * Instant, offline-friendly read of whatever is in the database, even if
      * expired. Used to paint the list on first frame.
      */
-    fun `cachedTrending`(`since`: kotlin.String?, `language`: kotlin.String?): List<TrendingRepo>
+    fun `cachedTrending`(`since`: kotlin.String?, `languages`: List<kotlin.String>): List<TrendingRepo>
     
     fun `clearCache`(`table`: CacheTable): kotlin.ULong
     
@@ -1630,10 +1630,12 @@ public interface GhTrendCoreInterface {
     fun `exportPreferences`(): kotlin.String
     
     /**
-     * Fetches trending repositories. With `force = false` a fresh cache wins;
-     * on network failure an expired cache is served instead of an error.
+     * Fetches trending repositories for a period and a language selection.
+     * With `force = false` a fresh cache wins; on network failure an expired
+     * cache is served instead of an error. Several languages and "all time"
+     * become several requests, merged by the core.
      */
-    fun `fetchTrending`(`since`: kotlin.String?, `language`: kotlin.String?, `force`: kotlin.Boolean): TrendingResult
+    fun `fetchTrending`(`since`: kotlin.String?, `languages`: List<kotlin.String>, `force`: kotlin.Boolean): TrendingResult
     
     /**
      * Restores settings from an exported document and answers what was stored.
@@ -1943,7 +1945,7 @@ open class GhTrendCore: Disposable, AutoCloseable, GhTrendCoreInterface
      * Instant, offline-friendly read of whatever is in the database, even if
      * expired. Used to paint the list on first frame.
      */
-    @Throws(CoreException::class)override fun `cachedTrending`(`since`: kotlin.String?, `language`: kotlin.String?): List<TrendingRepo> {
+    @Throws(CoreException::class)override fun `cachedTrending`(`since`: kotlin.String?, `languages`: List<kotlin.String>): List<TrendingRepo> {
             return FfiConverterSequenceTypeTrendingRepo.lift(
     callWithHandle {
     uniffiRustCallWithError(CoreException) { _status ->
@@ -1951,7 +1953,7 @@ open class GhTrendCore: Disposable, AutoCloseable, GhTrendCoreInterface
         it,
         
         FfiConverterOptionalString.lower(`since`),
-        FfiConverterOptionalString.lower(`language`),_status)
+        FfiConverterSequenceString.lower(`languages`),_status)
 }
     }
     )
@@ -2081,10 +2083,12 @@ open class GhTrendCore: Disposable, AutoCloseable, GhTrendCoreInterface
 
     
     /**
-     * Fetches trending repositories. With `force = false` a fresh cache wins;
-     * on network failure an expired cache is served instead of an error.
+     * Fetches trending repositories for a period and a language selection.
+     * With `force = false` a fresh cache wins; on network failure an expired
+     * cache is served instead of an error. Several languages and "all time"
+     * become several requests, merged by the core.
      */
-    @Throws(CoreException::class)override fun `fetchTrending`(`since`: kotlin.String?, `language`: kotlin.String?, `force`: kotlin.Boolean): TrendingResult {
+    @Throws(CoreException::class)override fun `fetchTrending`(`since`: kotlin.String?, `languages`: List<kotlin.String>, `force`: kotlin.Boolean): TrendingResult {
             return FfiConverterTypeTrendingResult.lift(
     callWithHandle {
     uniffiRustCallWithError(CoreException) { _status ->
@@ -2092,7 +2096,7 @@ open class GhTrendCore: Disposable, AutoCloseable, GhTrendCoreInterface
         it,
         
         FfiConverterOptionalString.lower(`since`),
-        FfiConverterOptionalString.lower(`language`),
+        FfiConverterSequenceString.lower(`languages`),
         FfiConverterBoolean.lower(`force`),_status)
 }
     }

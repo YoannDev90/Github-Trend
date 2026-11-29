@@ -102,27 +102,29 @@ impl GhTrendCore {
         self.info.clone()
     }
 
-    /// Fetches trending repositories. With `force = false` a fresh cache wins;
-    /// on network failure an expired cache is served instead of an error.
+    /// Fetches trending repositories for a period and a language selection.
+    /// With `force = false` a fresh cache wins; on network failure an expired
+    /// cache is served instead of an error. Several languages and "all time"
+    /// become several requests, merged by the core.
     pub fn fetch_trending(
         &self,
         since: Option<String>,
-        language: Option<String>,
+        languages: Vec<String>,
         force: bool,
     ) -> Result<TrendingResult, CoreError> {
         let started = Instant::now();
-        let mut result = trending::fetch(
+        let mut result = trending::fetch_many(
             &self.db,
             &self.http,
             &self.config(),
             since.as_deref(),
-            language.as_deref(),
+            &languages,
             force,
         )?;
         self.hide_dismissed(&mut result.repos)?;
         tracing::debug!(
             since = ?since,
-            language = ?language,
+            languages = ?languages,
             force,
             repos = result.repos.len(),
             source = ?result.source,
@@ -137,13 +139,13 @@ impl GhTrendCore {
     pub fn cached_trending(
         &self,
         since: Option<String>,
-        language: Option<String>,
+        languages: Vec<String>,
     ) -> Result<Vec<TrendingRepo>, CoreError> {
-        let mut repos = trending::cached(
+        let mut repos = trending::cached_many(
             &self.db,
             &self.config(),
             since.as_deref(),
-            language.as_deref(),
+            &languages,
         )?;
         self.hide_dismissed(&mut repos)?;
         Ok(repos)
@@ -619,7 +621,7 @@ mod tests {
 
         let stats = core.cache_stats().unwrap();
         assert_eq!(stats.trending_entries, 0);
-        assert!(core.cached_trending(Some("daily".into()), None).unwrap().is_empty());
+        assert!(core.cached_trending(Some("daily".into()), Vec::new()).unwrap().is_empty());
     }
 
     #[test]

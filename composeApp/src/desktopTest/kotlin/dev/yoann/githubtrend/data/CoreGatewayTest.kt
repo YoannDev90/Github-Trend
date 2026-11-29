@@ -33,7 +33,7 @@ class CoreGatewayTest {
         val dataDir = createTempDirectory("gh-trend-test").toFile().absolutePath
 
         CoreGateway(dataDir).use { gateway ->
-            val cached = gateway.cachedTrending("daily", null)
+            val cached = gateway.cachedTrending("daily", emptyList())
             assertTrue(cached.isEmpty())
         }
     }

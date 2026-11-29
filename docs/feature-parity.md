@@ -18,7 +18,7 @@ Légende : ✅ parité · ⭐ mieux qu'avant · ⚠️ partiel ou différent · 
 | Fonction | Ancien | Nouveau | État |
 |---|---|---|---|
 | Source des tendances | API `githubtrending.lessx.xyz/trending` | même API | ✅ |
-| Périodes | jour / semaine / mois / tout | idem | ✅ |
+| Périodes | jour / semaine / mois / tout | idem, « tout » = union des trois périodes dédupliquée (l'amont répond `daily` quand on lui demande `all`) | ✅ |
 | Rafraîchissement manuel | bouton | bouton + `Refresh` | ✅ |
 | Auto-rafraîchissement | minuteur, intervalle libre | 5–180 min, presets | ✅ |
 | Mémorisation de la période | oui | oui (+ mémorisation des langages) | ⭐ |
@@ -32,7 +32,7 @@ Légende : ✅ parité · ⭐ mieux qu'avant · ⚠️ partiel ou différent · 
 
 | Fonction | Ancien | Nouveau | État |
 |---|---|---|---|
-| Filtre par langage | multi-sélection | multi-sélection | ✅ |
+| Filtre par langage | multi-sélection, une requête par langage | multi-sélection, une requête par langage (au-delà de 12 requêtes, flux global filtré localement) | ✅ |
 | Source des langages | 22 langages « populaires » figés (`popular-languages.json`) | 43 langages classés, générés en CI (base Octoverse + comptage mensuel de dépôts) | ⭐ |
 | Compteur de dépôts par langage | non | oui | ⭐ |
 | Présentation de la liste | colonne unique, défilante | rail à deux colonnes, tous les langages visibles | ⭐ |

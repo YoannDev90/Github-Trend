@@ -12,7 +12,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let core = GhTrendCore::new(dir.clone())?;
     println!("core {} · db {}", core.info().version, core.info().database_path);
 
-    let result = core.fetch_trending(Some("daily".into()), Some("rust".into()), true)?;
+    let result = core.fetch_trending(Some("daily".into()), vec!["rust".into()], true)?;
     println!("{:?} -> {} repositories", result.source, result.repos.len());
 
     for repo in result.repos.iter().take(5) {

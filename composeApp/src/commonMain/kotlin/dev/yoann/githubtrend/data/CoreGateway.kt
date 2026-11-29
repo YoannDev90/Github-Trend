@@ -30,17 +30,21 @@ class CoreGateway(dataDir: String = appDataDirectory()) : AutoCloseable {
 
     val info = core.info()
 
+    /**
+     * One request per language and per real period, merged by the core: the
+     * upstream only knows a single language and has no "all time".
+     */
     suspend fun trending(
         since: String,
-        language: String?,
+        languages: List<String>,
         force: Boolean,
     ): TrendingResult = withContext(ioDispatcher) {
-        core.fetchTrending(since, language, force)
+        core.fetchTrending(since, languages, force)
     }
 
     /** Paint instantly from the database, even if the cache is expired. */
-    suspend fun cachedTrending(since: String, language: String?): List<TrendingRepo> =
-        withContext(ioDispatcher) { core.cachedTrending(since, language) }
+    suspend fun cachedTrending(since: String, languages: List<String>): List<TrendingRepo> =
+        withContext(ioDispatcher) { core.cachedTrending(since, languages) }
 
     suspend fun languageColors(force: Boolean = false): List<LanguageColor> =
         withContext(ioDispatcher) { core.languageColors(force) }
