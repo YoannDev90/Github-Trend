@@ -4,16 +4,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,6 +31,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.yoann.githubtrend.core.LanguageShare
 import dev.yoann.githubtrend.core.RepoFacts
@@ -54,8 +56,6 @@ import dev.yoann.githubtrend.resources.forks_label
 import dev.yoann.githubtrend.resources.issues_label
 import dev.yoann.githubtrend.resources.no_release
 import dev.yoann.githubtrend.resources.open
-import dev.yoann.githubtrend.resources.issues_label
-import dev.yoann.githubtrend.resources.no_release
 import dev.yoann.githubtrend.resources.pulls_label
 import dev.yoann.githubtrend.resources.push_label
 import dev.yoann.githubtrend.resources.release_label
@@ -111,134 +111,219 @@ fun RepoSheet(
     onHide: () -> Unit,
     onClose: () -> Unit,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val uriHandler = LocalUriHandler.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
         onDismissRequest = onClose,
         sheetState = sheetState,
-        containerColor = scheme.surface,
+        containerColor = MaterialTheme.colorScheme.surface,
+        // The detail is the widest view in the app: Material caps sheets at
+        // 640 dp, which left a phone-sized strip on a desktop window.
+        sheetMaxWidth = Dp.Infinity,
     ) {
-        Column(
-            Modifier.fillMaxWidth()
-                .widthIn(max = 760.dp)
-                .wrapContentWidth(Alignment.CenterHorizontally)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 22.dp)
-                .padding(bottom = 26.dp)
-        ) {
-            Text(
-                repo.owner,
-                style = MaterialTheme.typography.labelLarge,
-                color = scheme.onSurfaceVariant,
-            )
-            Text(
-                repo.repoName,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = scheme.onSurface,
-            )
-
-            Row(
-                Modifier.padding(top = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                repo.language?.let { language ->
-                    Box(Modifier.size(8.dp).background(colorOfLanguage(language, colors), CircleShape))
-                    Text(language, style = MaterialTheme.typography.labelMedium)
-                }
-                facts?.license?.let { license ->
-                    Punch(license, scheme)
-                }
-                if (facts?.isArchived == true) {
-                    Punch(stringResource(Res.string.archived_label), scheme, warning = true)
-                }
-            }
-
-            repo.description?.takeIf { it.isNotBlank() }?.let { description ->
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    description,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = scheme.onSurfaceVariant,
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val wide = maxWidth >= 840.dp
+            val scroll = rememberScrollState()
+            val actions: @Composable () -> Unit = {
+                SheetActions(
+                    repo = repo,
+                    signedIn = signedIn,
+                    starred = starred,
+                    watched = watched,
+                    pending = pending,
+                    onToggleStar = onToggleStar,
+                    onToggleWatch = onToggleWatch,
+                    onHide = onHide,
+                    onClose = onClose,
                 )
             }
 
-            if (facts == null) {
-                Spacer(Modifier.height(16.dp))
-                Text(
-                    stringResource(Res.string.details),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = scheme.outline,
-                )
+            if (wide) {
+                // A detail page, not a strip: the panes scroll, the actions stay
+                // pinned to the bottom of the sheet.
+                Column(Modifier.fillMaxWidth().fillMaxHeight()) {
+                    Row(
+                        Modifier.weight(1f).verticalScroll(scroll)
+                            .padding(start = 28.dp, end = 28.dp, bottom = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(32.dp),
+                    ) {
+                        Column(Modifier.weight(1.15f)) {
+                            SheetHeader(repo, facts, colors)
+                            facts?.let {
+                                SheetCodeMix(it, colors, columns = 2)
+                                SheetTopics(it)
+                            }
+                        }
+                        Column(Modifier.weight(1f)) {
+                            SheetFacts(facts)
+                        }
+                    }
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .padding(horizontal = 28.dp, vertical = 14.dp),
+                    ) {
+                        actions()
+                    }
+                }
             } else {
-                if (facts.languages.isNotEmpty()) {
-                    Spacer(Modifier.height(20.dp))
-                    Text(
-                        stringResource(Res.string.code_mix),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = scheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    LanguageBar(facts.languages, colors, height = 12)
-                    Spacer(Modifier.height(10.dp))
-                    facts.languages.forEach { share ->
-                        LanguageLegendRow(share, colors)
-                    }
+                Column(
+                    Modifier.fillMaxWidth().verticalScroll(scroll)
+                        .padding(horizontal = 22.dp)
+                        .padding(bottom = 26.dp),
+                ) {
+                    SheetHeader(repo, facts, colors)
+                    facts?.let {
+                        SheetCodeMix(it, colors, columns = 1)
+                        SheetFacts(it)
+                        SheetTopics(it)
+                    } ?: SheetFacts(null)
+                    Spacer(Modifier.height(22.dp))
+                    actions()
                 }
-
-                Spacer(Modifier.height(20.dp))
-                facts.tiles().chunked(2).forEach { pair ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-                        pair.forEach { (label, value) -> FactTile(label, value, Modifier.weight(1f)) }
-                        if (pair.size == 1) Spacer(Modifier.weight(1f))
-                    }
-                }
-
-                if (facts.topics.isNotEmpty()) {
-                    Spacer(Modifier.height(18.dp))
-                    Text(
-                        stringResource(Res.string.topics_label),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = scheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        facts.topics.joinToString("  ·  "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = scheme.onSurface,
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(22.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SheetAction(
-                    label = stringResource(Res.string.open),
-                    primary = true,
-                    onClick = { uriHandler.openUri(repo.repositoryUrl) },
-                )
-                if (signedIn) {
-                    SheetAction(
-                        label = stringResource(Res.string.stars_label),
-                        active = starred,
-                        enabled = !pending,
-                        onClick = onToggleStar,
-                    )
-                    SheetAction(
-                        label = stringResource(Res.string.watchers_label),
-                        active = watched,
-                        enabled = !pending,
-                        onClick = onToggleWatch,
-                    )
-                }
-                SheetAction(label = stringResource(Res.string.dismiss), onClick = onHide)
-                Spacer(Modifier.weight(1f))
-                SheetAction(label = stringResource(Res.string.close), onClick = onClose)
             }
         }
+    }
+}
+
+@Composable
+private fun SheetHeader(repo: TrendingRepo, facts: RepoFacts?, colors: Map<String, String>) {
+    val scheme = MaterialTheme.colorScheme
+    Text(repo.owner, style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
+    Text(
+        repo.repoName,
+        style = MaterialTheme.typography.headlineSmall,
+        fontWeight = FontWeight.SemiBold,
+        color = scheme.onSurface,
+    )
+
+    Row(
+        Modifier.padding(top = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        repo.language?.let { language ->
+            Box(Modifier.size(8.dp).background(colorOfLanguage(language, colors), CircleShape))
+            Text(language, style = MaterialTheme.typography.labelMedium)
+        }
+        facts?.license?.let { license -> Punch(license, scheme) }
+        if (facts?.isArchived == true) {
+            Punch(stringResource(Res.string.archived_label), scheme, warning = true)
+        }
+    }
+
+    repo.description?.takeIf { it.isNotBlank() }?.let { description ->
+        Spacer(Modifier.height(12.dp))
+        Text(
+            description,
+            style = MaterialTheme.typography.bodyMedium,
+            color = scheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** The stacked bar plus its legend, laid out in `columns` columns. */
+@Composable
+private fun SheetCodeMix(facts: RepoFacts, colors: Map<String, String>, columns: Int) {
+    if (facts.languages.isEmpty()) return
+    val scheme = MaterialTheme.colorScheme
+    Spacer(Modifier.height(20.dp))
+    Text(
+        stringResource(Res.string.code_mix),
+        style = MaterialTheme.typography.labelLarge,
+        color = scheme.onSurfaceVariant,
+    )
+    Spacer(Modifier.height(8.dp))
+    LanguageBar(facts.languages, colors, height = 12)
+    Spacer(Modifier.height(10.dp))
+    facts.languages.chunked(columns).forEach { row ->
+        // A gutter keeps the trailing byte count of one cell away from the dot
+        // of the next one.
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            row.forEach { share ->
+                LanguageLegendRow(share, colors, Modifier.weight(1f))
+            }
+            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+}
+
+@Composable
+private fun SheetFacts(facts: RepoFacts?) {
+    if (facts == null) {
+        Spacer(Modifier.height(16.dp))
+        Text(
+            stringResource(Res.string.details),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.outline,
+        )
+        return
+    }
+    Spacer(Modifier.height(20.dp))
+    facts.tiles().chunked(2).forEach { pair ->
+        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+            pair.forEach { (label, value) -> FactTile(label, value, Modifier.weight(1f)) }
+            if (pair.size == 1) Spacer(Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun SheetTopics(facts: RepoFacts) {
+    if (facts.topics.isEmpty()) return
+    val scheme = MaterialTheme.colorScheme
+    Spacer(Modifier.height(18.dp))
+    Text(
+        stringResource(Res.string.topics_label),
+        style = MaterialTheme.typography.labelLarge,
+        color = scheme.onSurfaceVariant,
+    )
+    Spacer(Modifier.height(6.dp))
+    Text(
+        facts.topics.joinToString("  ·  "),
+        style = MaterialTheme.typography.bodySmall,
+        color = scheme.onSurface,
+    )
+}
+
+@Composable
+private fun SheetActions(
+    repo: TrendingRepo,
+    signedIn: Boolean,
+    starred: Boolean,
+    watched: Boolean,
+    pending: Boolean,
+    onToggleStar: () -> Unit,
+    onToggleWatch: () -> Unit,
+    onHide: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val uriHandler = LocalUriHandler.current
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SheetAction(
+            label = stringResource(Res.string.open),
+            primary = true,
+            onClick = { uriHandler.openUri(repo.repositoryUrl) },
+        )
+        if (signedIn) {
+            SheetAction(
+                label = stringResource(Res.string.stars_label),
+                active = starred,
+                enabled = !pending,
+                onClick = onToggleStar,
+            )
+            SheetAction(
+                label = stringResource(Res.string.watchers_label),
+                active = watched,
+                enabled = !pending,
+                onClick = onToggleWatch,
+            )
+        }
+        SheetAction(label = stringResource(Res.string.dismiss), onClick = onHide)
+        Spacer(Modifier.weight(1f))
+        SheetAction(label = stringResource(Res.string.close), onClick = onClose)
     }
 }
 
@@ -260,9 +345,15 @@ private fun RepoFacts.tiles(): List<Pair<String, String>> = listOf(
 private fun compactLong(value: ULong): String = compactCount(value.toLong())
 
 @Composable
-private fun LanguageLegendRow(share: LanguageShare, colors: Map<String, String>) {
+private fun LanguageLegendRow(
+    share: LanguageShare,
+    colors: Map<String, String>,
+    modifier: Modifier = Modifier,
+) {
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        // Without fillMaxWidth the weighted name collapses to its intrinsic
+        // width and the cell overflows its half of the two-column legend.
+        modifier.fillMaxWidth().padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(9.dp).background(colorOf(share, colors), CircleShape))
@@ -271,6 +362,8 @@ private fun LanguageLegendRow(share: LanguageShare, colors: Map<String, String>)
             share.name,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         Text(
@@ -278,13 +371,13 @@ private fun LanguageLegendRow(share: LanguageShare, colors: Map<String, String>)
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(10.dp))
         Text(
             bytesLabel(share.bytes / 1024u),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.outline,
             textAlign = TextAlign.End,
-            modifier = Modifier.width(64.dp),
+            modifier = Modifier.width(58.dp),
         )
     }
 }
