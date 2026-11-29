@@ -65,6 +65,14 @@ Gotchas learned the hard way:
   alphabetically. Never let a local measurement outrank the world ranking.
 - The rail lists every language in two columns (`chunked(2)` rows, not
   `LazyVerticalGrid`, to keep the `All languages` row full width).
+- `ModalBottomSheet` caps itself at `BottomSheetDefaults.SheetMaxWidth` (640 dp)
+  and the project detail looked like a phone strip on desktop. `RepoSheet`
+  passes `sheetMaxWidth = Dp.Infinity`, fills the height, and switches to two
+  panes at 840 dp (`BoxWithConstraints`). Keep the narrow branch single-column:
+  it is what Android gets.
+- Legend cells must keep `fillMaxWidth()` before their padding: without it the
+  weighted name collapses and the trailing byte count slides into the next
+  column.
 - Icons come from `compose.materialIconsExtended` (pinned 1.7.3 upstream). The
   wrappers in `Glyphs.kt` keep the old names, so call sites did not move; sizes
   were nudged +2 dp because Material icons keep a margin in their 24 dp box.
