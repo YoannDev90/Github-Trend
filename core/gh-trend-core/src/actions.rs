@@ -13,6 +13,16 @@ pub struct RepoActionState {
     pub watching: bool,
 }
 
+/// One row of the batched state read.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct RepoActionRow {
+    pub full_name: String,
+    pub state: RepoActionState,
+}
+
+/// Repositories per batched request. Twenty aliases cost one point of quota.
+pub const BATCH: usize = 20;
+
 const NODE_QUERY: &str = r#"query($owner: String!, $name: String!) {
   repository(owner: $owner, name: $name) { id viewerHasStarred viewerSubscription }
 }"#;
@@ -45,6 +55,87 @@ pub fn state(
     name: &str,
 ) -> Result<RepoActionState, CoreError> {
     Ok(node(http, config, token, owner, name)?.state)
+}
+
+/// The star and watch state of up to [`BATCH`] repositories in one request.
+///
+/// Asking per repository cost one round trip each, which is what made a cold
+/// start crawl: twelve sequential calls before the list showed its stars.
+pub fn states(
+    http: &Http,
+    config: &Config,
+    token: &str,
+    slugs: &[String],
+) -> Result<Vec<RepoActionRow>, CoreError> {
+    let query = build_batch_query(slugs);
+    if query.is_empty() {
+        return Ok(Vec::new());
+    }
+    let payload = call(http, config, token, &query, json!({}))?;
+    Ok(parse_batch(&payload, slugs))
+}
+
+fn build_batch_query(slugs: &[String]) -> String {
+    let mut aliases = String::new();
+    for (index, slug) in slugs.iter().enumerate() {
+        let Some((owner, name)) = slug.split_once('/') else {
+            continue;
+        };
+        if [owner, name]
+            .iter()
+            .any(|part| part.is_empty() || !part.chars().all(is_slug_char))
+        {
+            continue;
+        }
+        aliases.push_str(&format!(
+            "r{index}: repository(owner: \"{owner}\", name: \"{name}\") {{ id viewerHasStarred viewerSubscription }} "
+        ));
+    }
+    if aliases.is_empty() {
+        return String::new();
+    }
+    format!("query States {{ {aliases}rateLimit {{ cost remaining }} }}")
+}
+
+fn is_slug_char(c: char) -> bool {
+    c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.')
+}
+
+/// Reads a batch answer, keeping the request order. Repositories the API
+/// refused (renamed, deleted, invisible) come back as `null` and are skipped.
+fn parse_batch(payload: &Value, slugs: &[String]) -> Vec<RepoActionRow> {
+    let Some(data) = payload.get("data").and_then(Value::as_object) else {
+        return Vec::new();
+    };
+
+    let mut rows: Vec<(usize, RepoActionRow)> = data
+        .iter()
+        .filter_map(|(alias, node)| {
+            let index = alias.strip_prefix('r')?.parse::<usize>().ok()?;
+            let slug = slugs.get(index)?;
+            if node.is_null() {
+                return None;
+            }
+            Some((
+                index,
+                RepoActionRow {
+                    full_name: slug.clone(),
+                    state: RepoActionState {
+                        starred: node
+                            .get("viewerHasStarred")
+                            .and_then(Value::as_bool)
+                            .unwrap_or(false),
+                        watching: matches!(
+                            node.get("viewerSubscription").and_then(Value::as_str),
+                            Some("SUBSCRIBED")
+                        ),
+                    },
+                },
+            ))
+        })
+        .collect();
+    rows.sort_by_key(|(index, _)| *index);
+    rows.into_iter().map(|(_, row)| row).collect()
 }
 
 pub fn set_star(
@@ -184,6 +275,43 @@ mod tests {
         assert_eq!(node.id, "R_kgDO1");
         assert!(node.state.starred);
         assert!(node.state.watching);
+    }
+
+    #[test]
+    fn the_batch_query_aliases_one_repository_per_slug() {
+        let query = build_batch_query(&[
+            "rust-lang/rust".to_string(),
+            "o/n".to_string(),
+            "no-slash".to_string(),
+        ]);
+        assert!(query.contains("r0: repository(owner: \"rust-lang\", name: \"rust\")"));
+        assert!(query.contains("r1: repository(owner: \"o\", name: \"n\")"));
+        assert!(!query.contains("r2:"));
+    }
+
+    #[test]
+    fn the_batch_answer_keeps_the_request_order_and_skips_nulls() {
+        let slugs = vec![
+            "a/one".to_string(),
+            "b/two".to_string(),
+            "c/three".to_string(),
+        ];
+        let payload = json!({
+            "data": {
+                "r2": { "id": "R3", "viewerHasStarred": false, "viewerSubscription": "SUBSCRIBED" },
+                "r0": { "id": "R1", "viewerHasStarred": true, "viewerSubscription": "IGNORED" },
+                "r1": null,
+            }
+        });
+
+        let rows = parse_batch(&payload, &slugs);
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].full_name, "a/one");
+        assert!(rows[0].state.starred);
+        assert!(!rows[0].state.watching);
+        assert_eq!(rows[1].full_name, "c/three");
+        assert!(!rows[1].state.starred);
+        assert!(rows[1].state.watching);
     }
 
     #[test]

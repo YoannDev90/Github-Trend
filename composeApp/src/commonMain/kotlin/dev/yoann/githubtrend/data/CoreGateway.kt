@@ -12,6 +12,7 @@ import dev.yoann.githubtrend.core.LogScope
 import dev.yoann.githubtrend.core.Preferences
 import dev.yoann.githubtrend.core.RepoFacts
 import dev.yoann.githubtrend.core.RepoListMembership
+import dev.yoann.githubtrend.core.RepoActionRow
 import dev.yoann.githubtrend.core.StarList
 import dev.yoann.githubtrend.core.TrendingRepo
 import dev.yoann.githubtrend.core.TrendingResult
@@ -115,6 +116,9 @@ class CoreGateway(dataDir: String = appDataDirectory()) : AutoCloseable {
     // ── Star lists ─────────────────────────────────────────────────────────
 
     suspend fun starLists(): List<StarList> = withContext(ioDispatcher) { core.starLists() }
+
+    suspend fun repoActionStates(slugs: List<String>): List<RepoActionRow> =
+        withContext(ioDispatcher) { core.repoActionStates(slugs) }
 
     suspend fun repoListMembership(owner: String, name: String): RepoListMembership =
         withContext(ioDispatcher) { core.repoListMembership(owner, name) }

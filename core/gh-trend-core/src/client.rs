@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 
-use crate::actions::{self, RepoActionState};
+use crate::actions::{self, RepoActionRow, RepoActionState};
 use crate::auth::{self, AuthSession, DeviceCode};
 use crate::config::Config;
 use crate::db::{CacheStats, CacheTable, Db};
@@ -248,6 +248,24 @@ impl GhTrendCore {
     ) -> Result<RepoActionState, CoreError> {
         let token = auth::token(&self.db, &self.vault)?;
         actions::state(&self.http, &self.config(), &token, &owner, &name)
+    }
+
+    /// Star and watch state for many repositories, in batches of 20 aliases.
+    pub fn repo_action_states(
+        &self,
+        slugs: Vec<String>,
+    ) -> Result<Vec<RepoActionRow>, CoreError> {
+        let token = auth::token(&self.db, &self.vault)?;
+        let mut rows = Vec::with_capacity(slugs.len());
+        for chunk in slugs.chunks(actions::BATCH) {
+            rows.extend(actions::states(&self.http, &self.config(), &token, chunk)?);
+        }
+        tracing::debug!(
+            requested = slugs.len(),
+            answered = rows.len(),
+            "action states fetched"
+        );
+        Ok(rows)
     }
 
     pub fn set_star(

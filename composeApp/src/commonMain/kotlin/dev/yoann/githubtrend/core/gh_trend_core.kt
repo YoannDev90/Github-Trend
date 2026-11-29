@@ -783,6 +783,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_repo_action_state(
     ): Int
+    external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_repo_action_states(
+    ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_repo_facts(
     ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_repo_list_membership(
@@ -881,6 +883,8 @@ internal object UniffiLib {
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_preferences(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_repo_action_state(`ptr`: Long,`owner`: RustBuffer.ByValue,`name`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_gh_trend_core_fn_method_ghtrendcore_repo_action_states(`ptr`: Long,`slugs`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_repo_facts(`ptr`: Long,`fullNames`: RustBuffer.ByValue,`force`: Byte,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -1094,6 +1098,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_repo_action_state() and 0xFFFF) != 39294) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_repo_action_states() and 0xFFFF) != 49427) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_repo_facts() and 0xFFFF) != 54138) {
@@ -1666,6 +1673,11 @@ public interface GhTrendCoreInterface {
     fun `preferences`(): Preferences
     
     fun `repoActionState`(`owner`: kotlin.String, `name`: kotlin.String): RepoActionState
+    
+    /**
+     * Star and watch state for many repositories, in batches of 20 aliases.
+     */
+    fun `repoActionStates`(`slugs`: List<kotlin.String>): List<RepoActionRow>
     
     /**
      * Counters, licence, topics, languages, dates and last release for the
@@ -2244,6 +2256,24 @@ open class GhTrendCore: Disposable, AutoCloseable, GhTrendCoreInterface
         
         FfiConverterString.lower(`owner`),
         FfiConverterString.lower(`name`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Star and watch state for many repositories, in batches of 20 aliases.
+     */
+    @Throws(CoreException::class)override fun `repoActionStates`(`slugs`: List<kotlin.String>): List<RepoActionRow> {
+            return FfiConverterSequenceTypeRepoActionRow.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.uniffi_gh_trend_core_fn_method_ghtrendcore_repo_action_states(
+        it,
+        
+        FfiConverterSequenceString.lower(`slugs`),_status)
 }
     }
     )
@@ -3113,6 +3143,47 @@ public object FfiConverterTypePreferences: FfiConverterRustBuffer<Preferences> {
             FfiConverterUInt.write(value.`requestTimeoutSeconds`, buf)
             FfiConverterUInt.write(value.`maxRetries`, buf)
             FfiConverterString.write(value.`logLevel`, buf)
+    }
+}
+
+
+
+/**
+ * One row of the batched state read.
+ */
+data class RepoActionRow (
+    val `fullName`: kotlin.String
+    , 
+    val `state`: RepoActionState
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeRepoActionRow: FfiConverterRustBuffer<RepoActionRow> {
+    override fun read(buf: ByteBuffer): RepoActionRow {
+        return RepoActionRow(
+            FfiConverterString.read(buf),
+            FfiConverterTypeRepoActionState.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: RepoActionRow) = (
+            FfiConverterString.allocationSize(value.`fullName`) +
+            FfiConverterTypeRepoActionState.allocationSize(value.`state`)
+    )
+
+    override fun write(value: RepoActionRow, buf: ByteBuffer) {
+            FfiConverterString.write(value.`fullName`, buf)
+            FfiConverterTypeRepoActionState.write(value.`state`, buf)
     }
 }
 
@@ -4103,6 +4174,34 @@ public object FfiConverterSequenceTypeLanguageStat: FfiConverterRustBuffer<List<
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeLanguageStat.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeRepoActionRow: FfiConverterRustBuffer<List<RepoActionRow>> {
+    override fun read(buf: ByteBuffer): List<RepoActionRow> {
+        val len = buf.getInt()
+        return List<RepoActionRow>(len) {
+            FfiConverterTypeRepoActionRow.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<RepoActionRow>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeRepoActionRow.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<RepoActionRow>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeRepoActionRow.write(it, buf)
         }
     }
 }

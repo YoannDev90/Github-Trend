@@ -103,24 +103,23 @@ class AccountStore(
 
     /**
      * Asks GitHub which of the visible repositories are already starred or
-     * watched. Sequential on purpose: a burst of parallel GraphQL calls is how
-     * you get rate limited on the first refresh.
+     * watched. One batched request rather than one per repository: the
+     * sequential version spent five seconds of round trips on a cold start.
      */
     fun seedActions(repos: List<TrendingRepo>) {
         if (!state.signedIn) return
-        val missing = repos.filter { it.fullName !in state.starred }.take(12)
+        val missing = repos.filter { it.fullName !in state.starred }
         if (missing.isEmpty()) return
 
         scope.launch {
-            missing.forEach { repo ->
-                runCatching { gateway.repoActionState(repo.owner, repo.repoName) }
-                    .onSuccess { result ->
-                        state = state.copy(
-                            starred = state.starred + (repo.fullName to result.starred),
-                            watched = state.watched + (repo.fullName to result.watching),
-                        )
-                    }
-            }
+            runCatching { gateway.repoActionStates(missing.map { it.fullName }) }
+                .onSuccess { rows ->
+                    if (rows.isEmpty()) return@onSuccess
+                    state = state.copy(
+                        starred = state.starred + rows.associate { it.fullName to it.state.starred },
+                        watched = state.watched + rows.associate { it.fullName to it.state.watching },
+                    )
+                }
         }
     }
 
