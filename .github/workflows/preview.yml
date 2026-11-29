@@ -74,13 +74,28 @@ jobs:
           mkdir -p /tmp/shot screenshot
           app=./composeApp/build/compose/binaries/main/app/GithubTrend/bin/GithubTrend
 
+          # Clicks are written as offsets from the window's top-left corner, so a
+          # change of screen size or window position cannot silently turn them
+          # into clicks on something else.
+          geom() {
+            X=48 Y=48 WIDTH=1344 HEIGHT=838
+            win=$(xdotool search --name 'Github Trend' | head -1)
+            # Pin the window so the offsets below stay valid whatever the app
+            # restored from its last session.
+            [ -n "$win" ] && xdotool windowsize "$win" 1344 838 windowmove "$win" 48 48
+            sleep 2
+            eval "$(xdotool search --name 'Github Trend' getwindowgeometry --shell 2>/dev/null | tr '\n' ' ')" || true
+          }
+          tap() { xdotool mousemove $((X + $1)) $((Y + $2)) click 1 || true; }
+
           shoot() {
             $app >/tmp/app.log 2>&1 &
             pid=$!
             sleep 22
             import -window root "screenshot/$1.png" || true
             # The detail sheet is the densest screen: open it on the first row.
-            xdotool mousemove 760 250 click 1 || true
+            geom
+            tap 712 204
             sleep 4
             import -window root "screenshot/$2.png" || true
             kill $pid 2>/dev/null || true
@@ -103,11 +118,13 @@ jobs:
           $app >/tmp/app.log 2>&1 &
           pid=$!
           sleep 22
-          xdotool mousemove 1255 94 click 1 || true
+          geom
+          # The gear sits in the header row, right-aligned against the content margin.
+          tap $((WIDTH - 40)) 61
           sleep 3
           import -window root screenshot/ui-settings.png || true
           # "Edit theme…" opens the editor over the page.
-          xdotool mousemove 160 268 click 1 || true
+          tap 175 220
           sleep 3
           import -window root screenshot/ui-theme-editor.png || true
           kill $pid 2>/dev/null || true
@@ -117,9 +134,11 @@ jobs:
           $app >/tmp/app.log 2>&1 &
           pid=$!
           sleep 20
-          xdotool mousemove 1255 94 click 1 || true
+          geom
+          tap $((WIDTH - 40)) 61
           sleep 3
-          xdotool mousemove 727 353 click 1 || true
+          # "View the log", in the Logs card of the right column.
+          tap 752 304
           sleep 4
           import -window root screenshot/ui-log.png || true
           kill $pid 2>/dev/null || true
