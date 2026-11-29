@@ -61,7 +61,6 @@
     <string name="cache_trending">Trending feed</string>
     <string name="cache_colors">Language colours</string>
     <string name="cache_details">Repository details</string>
-    <string name="cache_entries">%1$d entries</string>
     <string name="cache_size">Database: %1$s</string>
     <string name="clear">Clear</string>
     <string name="about">About</string>
@@ -142,8 +141,18 @@
     <string name="log_copied">Copied</string>
     <string name="log_clear_current">Empty this file</string>
     <string name="log_clear_all">Empty all files</string>
-    <string name="log_clear_confirm">Empty the log files?</string>
-    <string name="log_deleted">%1$d file(s) emptied</string>
+    <string name="log_clear_confirm_current">Empty this file?</string>
+    <string name="log_clear_confirm_all">Empty all files?</string>
+    <string name="log_clear_hint_current">The file is emptied in place and keeps recording new lines.</string>
+    <string name="log_clear_hint_all">Every log file in the folder is emptied. New lines go to the current one.</string>
+    <plurals name="log_deleted">
+        <item quantity="one">%1$d file emptied</item>
+        <item quantity="other">%1$d files emptied</item>
+    </plurals>
+    <plurals name="log_line_count">
+        <item quantity="one">%1$d line</item>
+        <item quantity="other">%1$d lines</item>
+    </plurals>
     <string name="log_levels_all">All</string>
     <string name="log_pause">Pause</string>
     <string name="log_resume">Resume</string>

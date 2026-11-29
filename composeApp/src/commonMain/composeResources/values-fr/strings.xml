@@ -61,7 +61,6 @@
     <string name="cache_trending">Flux trending</string>
     <string name="cache_colors">Couleurs des langages</string>
     <string name="cache_details">Détails des dépôts</string>
-    <string name="cache_entries">%1$d entrées</string>
     <string name="cache_size">Base : %1$s</string>
     <string name="clear">Vider</string>
     <string name="about">À propos</string>
@@ -142,8 +141,18 @@
     <string name="log_copied">Copié</string>
     <string name="log_clear_current">Vider ce fichier</string>
     <string name="log_clear_all">Vider tous les fichiers</string>
-    <string name="log_clear_confirm">Vider les journaux ?</string>
-    <string name="log_deleted">%1$d fichier(s) vidé(s)</string>
+    <string name="log_clear_confirm_current">Vider ce fichier ?</string>
+    <string name="log_clear_confirm_all">Vider tous les fichiers ?</string>
+    <string name="log_clear_hint_current">Le fichier est vidé sur place et continue d'enregistrer les nouvelles lignes.</string>
+    <string name="log_clear_hint_all">Tous les journaux du dossier sont vidés. Les nouvelles lignes vont dans le fichier courant.</string>
+    <plurals name="log_deleted">
+        <item quantity="one">%1$d fichier vidé</item>
+        <item quantity="other">%1$d fichiers vidés</item>
+    </plurals>
+    <plurals name="log_line_count">
+        <item quantity="one">%1$d ligne</item>
+        <item quantity="other">%1$d lignes</item>
+    </plurals>
     <string name="log_levels_all">Tous</string>
     <string name="log_pause">Pause</string>
     <string name="log_resume">Reprendre</string>

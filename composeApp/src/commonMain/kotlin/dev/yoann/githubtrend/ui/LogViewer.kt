@@ -49,17 +49,22 @@ import dev.yoann.githubtrend.resources.cancel
 import dev.yoann.githubtrend.resources.clear
 import dev.yoann.githubtrend.resources.close
 import dev.yoann.githubtrend.resources.log_clear_all
-import dev.yoann.githubtrend.resources.log_clear_confirm
+import dev.yoann.githubtrend.resources.log_clear_confirm_all
+import dev.yoann.githubtrend.resources.log_clear_confirm_current
 import dev.yoann.githubtrend.resources.log_clear_current
+import dev.yoann.githubtrend.resources.log_clear_hint_all
+import dev.yoann.githubtrend.resources.log_clear_hint_current
 import dev.yoann.githubtrend.resources.log_copied
 import dev.yoann.githubtrend.resources.log_copy
 import dev.yoann.githubtrend.resources.log_deleted
 import dev.yoann.githubtrend.resources.log_levels_all
+import dev.yoann.githubtrend.resources.log_line_count
 import dev.yoann.githubtrend.resources.log_pause
 import dev.yoann.githubtrend.resources.log_resume
 import dev.yoann.githubtrend.resources.log_title
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 private const val TAIL_LINES = 2000
@@ -146,14 +151,26 @@ fun LogViewerDialog(
     confirmClear?.let { target ->
         AlertDialog(
             onDismissRequest = { confirmClear = null },
-            title = { Text(stringResource(Res.string.log_clear_confirm)) },
+            title = {
+                Text(
+                    stringResource(
+                        if (target == LogScope.ALL) {
+                            Res.string.log_clear_confirm_all
+                        } else {
+                            Res.string.log_clear_confirm_current
+                        }
+                    )
+                )
+            },
             text = {
                 Text(
-                    if (target == LogScope.ALL) {
-                        stringResource(Res.string.log_clear_all)
-                    } else {
-                        stringResource(Res.string.log_clear_current)
-                    }
+                    stringResource(
+                        if (target == LogScope.ALL) {
+                            Res.string.log_clear_hint_all
+                        } else {
+                            Res.string.log_clear_hint_current
+                        }
+                    )
                 )
             },
             confirmButton = {
@@ -273,7 +290,11 @@ fun LogViewerDialog(
                 Spacer(Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "${text.lineSequence().count { it.isNotBlank() }} lines",
+                        pluralStringResource(
+                            Res.plurals.log_line_count,
+                            text.lineSequence().count { it.isNotBlank() },
+                            text.lineSequence().count { it.isNotBlank() },
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -314,7 +335,7 @@ fun LogViewerDialog(
                         )
                     }
                     Spacer(Modifier.weight(1f))
-                    val message = failure ?: removed?.let { stringResource(Res.string.log_deleted, it) }
+                    val message = failure ?: removed?.let { pluralStringResource(Res.plurals.log_deleted, it, it) }
                     message?.let {
                         Text(
                             it,
