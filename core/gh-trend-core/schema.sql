@@ -80,16 +80,9 @@ CREATE TABLE IF NOT EXISTS user_watched (
     watched_at_utc TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
-CREATE TABLE IF NOT EXISTS image_cache (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    url_hash TEXT NOT NULL UNIQUE,
-    data_blob BLOB NOT NULL,
-    cached_at_utc TEXT NOT NULL DEFAULT (datetime('now')),
-    expires_at_utc TEXT NOT NULL
-);
-
-CREATE INDEX IF NOT EXISTS idx_image_cache_hash ON image_cache(url_hash);
-CREATE INDEX IF NOT EXISTS idx_image_cache_expires ON image_cache(expires_at_utc);
+-- Images are cached by Coil, not here: the old `image_cache` table was never
+-- written to, so it is dropped to stop reporting a counter that stays at zero.
+DROP TABLE IF EXISTS image_cache;
 
 CREATE TABLE IF NOT EXISTS dismissed_repos (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

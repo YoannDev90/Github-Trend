@@ -52,7 +52,6 @@ import dev.yoann.githubtrend.resources.back
 import dev.yoann.githubtrend.resources.cache
 import dev.yoann.githubtrend.resources.cache_colors
 import dev.yoann.githubtrend.resources.cache_details
-import dev.yoann.githubtrend.resources.cache_images
 import dev.yoann.githubtrend.resources.cache_size
 import dev.yoann.githubtrend.resources.cache_trending
 import dev.yoann.githubtrend.resources.cache_ttl
@@ -418,9 +417,6 @@ private fun CacheBody(
     }
     CacheRow(stringResource(Res.string.cache_details), stats?.repositoryDetailsEntries) {
         onClearCache(CacheTable.REPOSITORY_DETAILS)
-    }
-    CacheRow(stringResource(Res.string.cache_images), stats?.imageEntries) {
-        onClearCache(CacheTable.IMAGES)
     }
     stats?.let {
         Text(

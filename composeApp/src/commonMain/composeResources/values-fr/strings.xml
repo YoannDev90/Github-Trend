@@ -51,7 +51,6 @@
     <string name="cache_trending">Flux trending</string>
     <string name="cache_colors">Couleurs des langages</string>
     <string name="cache_details">Détails des dépôts</string>
-    <string name="cache_images">Images</string>
     <string name="cache_entries">%1$d entrées</string>
     <string name="cache_size">Base : %1$s</string>
     <string name="clear">Vider</string>

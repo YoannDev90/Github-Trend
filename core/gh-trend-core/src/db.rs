@@ -21,7 +21,6 @@ pub struct CacheStats {
     pub trending_entries: u64,
     pub colors_entries: u64,
     pub repository_details_entries: u64,
-    pub image_entries: u64,
     pub database_size_bytes: u64,
     pub database_path: String,
 }
@@ -401,7 +400,6 @@ impl Db {
             trending_entries: count("trending_cache")?,
             colors_entries: count("colors_cache")?,
             repository_details_entries: count("repository_details_cache")?,
-            image_entries: count("image_cache")?,
             database_size_bytes: size,
             database_path: self.path.display().to_string(),
         })
@@ -427,7 +425,6 @@ pub enum CacheTable {
     Trending,
     Colors,
     RepositoryDetails,
-    Images,
 }
 
 impl CacheTable {
@@ -436,7 +433,6 @@ impl CacheTable {
             Self::Trending => "trending_cache",
             Self::Colors => "colors_cache",
             Self::RepositoryDetails => "repository_details_cache",
-            Self::Images => "image_cache",
         }
     }
 }

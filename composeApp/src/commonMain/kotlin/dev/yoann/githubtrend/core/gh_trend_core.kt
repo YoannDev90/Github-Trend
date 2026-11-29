@@ -2256,8 +2256,6 @@ data class CacheStats (
     , 
     val `repositoryDetailsEntries`: kotlin.ULong
     , 
-    val `imageEntries`: kotlin.ULong
-    , 
     val `databaseSizeBytes`: kotlin.ULong
     , 
     val `databasePath`: kotlin.String
@@ -2281,7 +2279,6 @@ public object FfiConverterTypeCacheStats: FfiConverterRustBuffer<CacheStats> {
             FfiConverterULong.read(buf),
             FfiConverterULong.read(buf),
             FfiConverterULong.read(buf),
-            FfiConverterULong.read(buf),
             FfiConverterString.read(buf),
         )
     }
@@ -2290,7 +2287,6 @@ public object FfiConverterTypeCacheStats: FfiConverterRustBuffer<CacheStats> {
             FfiConverterULong.allocationSize(value.`trendingEntries`) +
             FfiConverterULong.allocationSize(value.`colorsEntries`) +
             FfiConverterULong.allocationSize(value.`repositoryDetailsEntries`) +
-            FfiConverterULong.allocationSize(value.`imageEntries`) +
             FfiConverterULong.allocationSize(value.`databaseSizeBytes`) +
             FfiConverterString.allocationSize(value.`databasePath`)
     )
@@ -2299,7 +2295,6 @@ public object FfiConverterTypeCacheStats: FfiConverterRustBuffer<CacheStats> {
             FfiConverterULong.write(value.`trendingEntries`, buf)
             FfiConverterULong.write(value.`colorsEntries`, buf)
             FfiConverterULong.write(value.`repositoryDetailsEntries`, buf)
-            FfiConverterULong.write(value.`imageEntries`, buf)
             FfiConverterULong.write(value.`databaseSizeBytes`, buf)
             FfiConverterString.write(value.`databasePath`, buf)
     }
@@ -3078,8 +3073,7 @@ enum class CacheTable {
     
     TRENDING,
     COLORS,
-    REPOSITORY_DETAILS,
-    IMAGES;
+    REPOSITORY_DETAILS;
 
     
 

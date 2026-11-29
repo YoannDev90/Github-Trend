@@ -51,7 +51,6 @@
     <string name="cache_trending">Trending feed</string>
     <string name="cache_colors">Language colours</string>
     <string name="cache_details">Repository details</string>
-    <string name="cache_images">Images</string>
     <string name="cache_entries">%1$d entries</string>
     <string name="cache_size">Database: %1$s</string>
     <string name="clear">Clear</string>
