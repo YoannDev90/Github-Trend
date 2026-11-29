@@ -747,6 +747,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_clear_cache(
     ): Int
+    external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_create_star_list(
+    ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_dismiss_repo(
     ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_dismissed_repos(
@@ -771,15 +773,21 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_repo_facts(
     ): Int
+    external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_repo_list_membership(
+    ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_restore_all_repos(
     ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_restore_repo(
     ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_save_preferences(
     ): Int
+    external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_set_repo_lists(
+    ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_set_star(
     ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_set_watch(
+    ): Int
+    external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_star_lists(
     ): Int
     external fun uniffi_gh_trend_core_checksum_constructor_ghtrendcore_new(
     ): Int
@@ -824,6 +832,8 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_clear_cache(`ptr`: Long,`table`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Long
+    external fun uniffi_gh_trend_core_fn_method_ghtrendcore_create_star_list(`ptr`: Long,`name`: RustBuffer.ByValue,`description`: RustBuffer.ByValue,`isPrivate`: Byte,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_dismiss_repo(`ptr`: Long,`fullName`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Unit
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_dismissed_repos(`ptr`: Long,uniffi_out_err: Pointer, 
@@ -848,15 +858,21 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_repo_facts(`ptr`: Long,`fullNames`: RustBuffer.ByValue,`force`: Byte,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_gh_trend_core_fn_method_ghtrendcore_repo_list_membership(`ptr`: Long,`owner`: RustBuffer.ByValue,`name`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_restore_all_repos(`ptr`: Long,uniffi_out_err: Pointer, 
     ): Long
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_restore_repo(`ptr`: Long,`fullName`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Unit
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_save_preferences(`ptr`: Long,`preferences`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_gh_trend_core_fn_method_ghtrendcore_set_repo_lists(`ptr`: Long,`owner`: RustBuffer.ByValue,`name`: RustBuffer.ByValue,`listIds`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): Unit
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_set_star(`ptr`: Long,`owner`: RustBuffer.ByValue,`name`: RustBuffer.ByValue,`starred`: Byte,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_set_watch(`ptr`: Long,`owner`: RustBuffer.ByValue,`name`: RustBuffer.ByValue,`watching`: Byte,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_gh_trend_core_fn_method_ghtrendcore_star_lists(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun ffi_gh_trend_core_rustbuffer_alloc(`size`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -998,6 +1014,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_clear_cache() and 0xFFFF) != 30285) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_create_star_list() and 0xFFFF) != 34759) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_dismiss_repo() and 0xFFFF) != 31524) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1034,6 +1053,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_repo_facts() and 0xFFFF) != 54138) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_repo_list_membership() and 0xFFFF) != 1480) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_restore_all_repos() and 0xFFFF) != 4166) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1043,10 +1065,16 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_save_preferences() and 0xFFFF) != 45891) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_set_repo_lists() and 0xFFFF) != 62288) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_set_star() and 0xFFFF) != 57803) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_set_watch() and 0xFFFF) != 33638) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_star_lists() and 0xFFFF) != 10161) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_gh_trend_core_checksum_constructor_ghtrendcore_new() and 0xFFFF) != 48357) {
@@ -1514,6 +1542,8 @@ public interface GhTrendCoreInterface {
     
     fun `clearCache`(`table`: CacheTable): kotlin.ULong
     
+    fun `createStarList`(`name`: kotlin.String, `description`: kotlin.String?, `isPrivate`: kotlin.Boolean): StarList
+    
     /**
      * Hiding is local: the feed stays complete in the cache, the filter is
      * applied on the way out.
@@ -1566,6 +1596,11 @@ public interface GhTrendCoreInterface {
      */
     fun `repoFacts`(`fullNames`: List<kotlin.String>, `force`: kotlin.Boolean): List<RepoFacts>
     
+    /**
+     * Which lists already hold this repository.
+     */
+    fun `repoListMembership`(`owner`: kotlin.String, `name`: kotlin.String): RepoListMembership
+    
     fun `restoreAllRepos`(): kotlin.ULong
     
     fun `restoreRepo`(`fullName`: kotlin.String)
@@ -1579,9 +1614,19 @@ public interface GhTrendCoreInterface {
      */
     fun `savePreferences`(`preferences`: Preferences): Preferences
     
+    /**
+     * Replaces the memberships of one repository with exactly `list_ids`.
+     */
+    fun `setRepoLists`(`owner`: kotlin.String, `name`: kotlin.String, `listIds`: List<kotlin.String>)
+    
     fun `setStar`(`owner`: kotlin.String, `name`: kotlin.String, `starred`: kotlin.Boolean): RepoActionState
     
     fun `setWatch`(`owner`: kotlin.String, `name`: kotlin.String, `watching`: kotlin.Boolean): RepoActionState
+    
+    /**
+     * Every list of the signed-in viewer, newest membership counts included.
+     */
+    fun `starLists`(): List<StarList>
     
     companion object
 }
@@ -1821,6 +1866,23 @@ open class GhTrendCore: Disposable, AutoCloseable, GhTrendCoreInterface
     
 
     
+    @Throws(CoreException::class)override fun `createStarList`(`name`: kotlin.String, `description`: kotlin.String?, `isPrivate`: kotlin.Boolean): StarList {
+            return FfiConverterTypeStarList.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.uniffi_gh_trend_core_fn_method_ghtrendcore_create_star_list(
+        it,
+        
+        FfiConverterString.lower(`name`),
+        FfiConverterOptionalString.lower(`description`),
+        FfiConverterBoolean.lower(`isPrivate`),_status)
+}
+    }
+    )
+    }
+    
+
+    
     /**
      * Hiding is local: the feed stays complete in the cache, the filter is
      * applied on the way out.
@@ -2022,6 +2084,25 @@ open class GhTrendCore: Disposable, AutoCloseable, GhTrendCoreInterface
     
 
     
+    /**
+     * Which lists already hold this repository.
+     */
+    @Throws(CoreException::class)override fun `repoListMembership`(`owner`: kotlin.String, `name`: kotlin.String): RepoListMembership {
+            return FfiConverterTypeRepoListMembership.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.uniffi_gh_trend_core_fn_method_ghtrendcore_repo_list_membership(
+        it,
+        
+        FfiConverterString.lower(`owner`),
+        FfiConverterString.lower(`name`),_status)
+}
+    }
+    )
+    }
+    
+
+    
     @Throws(CoreException::class)override fun `restoreAllRepos`(): kotlin.ULong {
             return FfiConverterULong.lift(
     callWithHandle {
@@ -2072,6 +2153,25 @@ open class GhTrendCore: Disposable, AutoCloseable, GhTrendCoreInterface
     
 
     
+    /**
+     * Replaces the memberships of one repository with exactly `list_ids`.
+     */
+    @Throws(CoreException::class)override fun `setRepoLists`(`owner`: kotlin.String, `name`: kotlin.String, `listIds`: List<kotlin.String>)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.uniffi_gh_trend_core_fn_method_ghtrendcore_set_repo_lists(
+        it,
+        
+        FfiConverterString.lower(`owner`),
+        FfiConverterString.lower(`name`),
+        FfiConverterSequenceString.lower(`listIds`),_status)
+}
+    }
+    
+    
+
+    
     @Throws(CoreException::class)override fun `setStar`(`owner`: kotlin.String, `name`: kotlin.String, `starred`: kotlin.Boolean): RepoActionState {
             return FfiConverterTypeRepoActionState.lift(
     callWithHandle {
@@ -2099,6 +2199,23 @@ open class GhTrendCore: Disposable, AutoCloseable, GhTrendCoreInterface
         FfiConverterString.lower(`owner`),
         FfiConverterString.lower(`name`),
         FfiConverterBoolean.lower(`watching`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Every list of the signed-in viewer, newest membership counts included.
+     */
+    @Throws(CoreException::class)override fun `starLists`(): List<StarList> {
+            return FfiConverterSequenceTypeStarList.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.uniffi_gh_trend_core_fn_method_ghtrendcore_star_lists(
+        it,
+        _status)
 }
     }
     )
@@ -2930,6 +3047,103 @@ public object FfiConverterTypeRepoFacts: FfiConverterRustBuffer<RepoFacts> {
 
 
 /**
+ * The repository node id and the lists it currently belongs to.
+ */
+data class RepoListMembership (
+    val `itemId`: kotlin.String
+    , 
+    val `listIds`: List<kotlin.String>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeRepoListMembership: FfiConverterRustBuffer<RepoListMembership> {
+    override fun read(buf: ByteBuffer): RepoListMembership {
+        return RepoListMembership(
+            FfiConverterString.read(buf),
+            FfiConverterSequenceString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: RepoListMembership) = (
+            FfiConverterString.allocationSize(value.`itemId`) +
+            FfiConverterSequenceString.allocationSize(value.`listIds`)
+    )
+
+    override fun write(value: RepoListMembership, buf: ByteBuffer) {
+            FfiConverterString.write(value.`itemId`, buf)
+            FfiConverterSequenceString.write(value.`listIds`, buf)
+    }
+}
+
+
+
+/**
+ * A GitHub star list, as the viewer sees it.
+ */
+data class StarList (
+    val `id`: kotlin.String
+    , 
+    val `name`: kotlin.String
+    , 
+    val `description`: kotlin.String?
+    , 
+    val `isPrivate`: kotlin.Boolean
+    , 
+    val `itemCount`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeStarList: FfiConverterRustBuffer<StarList> {
+    override fun read(buf: ByteBuffer): StarList {
+        return StarList(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: StarList) = (
+            FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterOptionalString.allocationSize(value.`description`) +
+            FfiConverterBoolean.allocationSize(value.`isPrivate`) +
+            FfiConverterULong.allocationSize(value.`itemCount`)
+    )
+
+    override fun write(value: StarList, buf: ByteBuffer) {
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterOptionalString.write(value.`description`, buf)
+            FfiConverterBoolean.write(value.`isPrivate`, buf)
+            FfiConverterULong.write(value.`itemCount`, buf)
+    }
+}
+
+
+
+/**
  * A trending repository, as seen by the UI. Values are already normalised:
  * counts are numbers, URLs are unescaped, the banner URL is derived.
  */
@@ -3632,6 +3846,34 @@ public object FfiConverterSequenceTypeRepoFacts: FfiConverterRustBuffer<List<Rep
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeRepoFacts.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeStarList: FfiConverterRustBuffer<List<StarList>> {
+    override fun read(buf: ByteBuffer): List<StarList> {
+        val len = buf.getInt()
+        return List<StarList>(len) {
+            FfiConverterTypeStarList.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<StarList>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeStarList.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<StarList>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeStarList.write(it, buf)
         }
     }
 }

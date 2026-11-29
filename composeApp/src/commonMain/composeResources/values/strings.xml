@@ -117,4 +117,13 @@
     <string name="database_label">Database</string>
     <string name="data_dir">Data directory</string>
     <string name="back">Back</string>
+    <string name="star_lists">Star lists</string>
+    <string name="star_lists_hint">Tick the lists that should hold this repository.</string>
+    <string name="lists_needs_star">GitHub only files starred repositories into lists: star it first.</string>
+    <string name="lists_empty">No list yet. Create one below.</string>
+    <string name="new_list">New list</string>
+    <string name="new_list_name">List name</string>
+    <string name="new_list_private">Private</string>
+    <string name="create_list">Create</string>
+    <string name="save">Save</string>
 </resources>

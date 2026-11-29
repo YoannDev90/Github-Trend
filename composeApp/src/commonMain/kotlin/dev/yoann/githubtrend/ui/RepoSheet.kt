@@ -60,6 +60,7 @@ import dev.yoann.githubtrend.resources.pulls_label
 import dev.yoann.githubtrend.resources.push_label
 import dev.yoann.githubtrend.resources.release_label
 import dev.yoann.githubtrend.resources.size_label
+import dev.yoann.githubtrend.resources.star_lists
 import dev.yoann.githubtrend.resources.stars_label
 import dev.yoann.githubtrend.resources.topics_label
 import dev.yoann.githubtrend.resources.watchers_label
@@ -108,6 +109,7 @@ fun RepoSheet(
     pending: Boolean,
     onToggleStar: () -> Unit,
     onToggleWatch: () -> Unit,
+    onOpenLists: () -> Unit,
     onHide: () -> Unit,
     onClose: () -> Unit,
 ) {
@@ -133,6 +135,7 @@ fun RepoSheet(
                     pending = pending,
                     onToggleStar = onToggleStar,
                     onToggleWatch = onToggleWatch,
+                    onOpenLists = onOpenLists,
                     onHide = onHide,
                     onClose = onClose,
                 )
@@ -297,6 +300,7 @@ private fun SheetActions(
     pending: Boolean,
     onToggleStar: () -> Unit,
     onToggleWatch: () -> Unit,
+    onOpenLists: () -> Unit,
     onHide: () -> Unit,
     onClose: () -> Unit,
 ) {
@@ -320,6 +324,7 @@ private fun SheetActions(
                 enabled = !pending,
                 onClick = onToggleWatch,
             )
+            SheetAction(label = stringResource(Res.string.star_lists), onClick = onOpenLists)
         }
         SheetAction(label = stringResource(Res.string.dismiss), onClick = onHide)
         Spacer(Modifier.weight(1f))

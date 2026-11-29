@@ -13,8 +13,10 @@ mod config;
 mod db;
 mod facts;
 mod error;
+mod graphql;
 mod http;
 mod languages;
+mod lists;
 mod logging;
 mod model;
 mod popularity;
@@ -33,6 +35,7 @@ pub use auth::{AuthSession, DeviceCode};
 pub use model::{Builder, LanguageColor, TrendingRepo};
 pub use prefs::Preferences;
 pub use actions::RepoActionState;
+pub use lists::{RepoListMembership, StarList};
 pub use trending::{DataSource, TrendingResult};
 
 /// Convenience re-exports for the Kotlin bindings generator.

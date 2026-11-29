@@ -11,6 +11,7 @@ use crate::facts::{self, RepoFacts};
 use crate::error::CoreError;
 use crate::http::{Http, NetworkPolicy};
 use crate::languages::{self, LanguageStat};
+use crate::lists::{self, RepoListMembership, StarList};
 use crate::logging;
 use crate::model::{LanguageColor, TrendingRepo};
 use crate::popularity;
@@ -267,6 +268,69 @@ impl GhTrendCore {
     ) -> Result<RepoActionState, CoreError> {
         let token = auth::token(&self.db, &self.vault)?;
         actions::set_watch(&self.http, &self.config(), &self.db, &token, &owner, &name, watching)
+    }
+
+    // ── Star lists ──────────────────────────────────────────────────────────
+
+    /// Every list of the signed-in viewer, newest membership counts included.
+    pub fn star_lists(&self) -> Result<Vec<StarList>, CoreError> {
+        let token = auth::token(&self.db, &self.vault)?;
+        let lists = lists::viewer_lists(&self.http, &self.config(), &token)?;
+        tracing::debug!(lists = lists.len(), "star lists fetched");
+        Ok(lists)
+    }
+
+    /// Which lists already hold this repository.
+    pub fn repo_list_membership(
+        &self,
+        owner: String,
+        name: String,
+    ) -> Result<RepoListMembership, CoreError> {
+        let token = auth::token(&self.db, &self.vault)?;
+        lists::repo_membership(&self.http, &self.config(), &token, &owner, &name)
+    }
+
+    pub fn create_star_list(
+        &self,
+        name: String,
+        description: Option<String>,
+        is_private: bool,
+    ) -> Result<StarList, CoreError> {
+        let token = auth::token(&self.db, &self.vault)?;
+        let list = lists::create_list(
+            &self.http,
+            &self.config(),
+            &token,
+            &name,
+            description,
+            is_private,
+        )?;
+        tracing::info!(list = %list.name, private = list.is_private, "star list created");
+        Ok(list)
+    }
+
+    /// Replaces the memberships of one repository with exactly `list_ids`.
+    pub fn set_repo_lists(
+        &self,
+        owner: String,
+        name: String,
+        list_ids: Vec<String>,
+    ) -> Result<(), CoreError> {
+        let token = auth::token(&self.db, &self.vault)?;
+        lists::set_repo_lists(
+            &self.http,
+            &self.config(),
+            &token,
+            &owner,
+            &name,
+            &list_ids,
+        )?;
+        tracing::info!(
+            repo = %format!("{owner}/{name}"),
+            lists = list_ids.len(),
+            "star list memberships updated"
+        );
+        Ok(())
     }
 
     pub fn clear_cache(&self, table: CacheTable) -> Result<u64, CoreError> {

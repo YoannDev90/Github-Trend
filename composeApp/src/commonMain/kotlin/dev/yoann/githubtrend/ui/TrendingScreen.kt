@@ -108,6 +108,7 @@ fun TrendingScreen(store: TrendingStore, account: AccountStore) {
     val state = store.state
     var showSettings by remember { mutableStateOf(false) }
     var showHidden by remember { mutableStateOf(false) }
+    var listRepo by remember { mutableStateOf<TrendingRepo?>(null) }
     val accountState = account.state
 
     LaunchedEffect(accountState.signedIn, state.repos) {
@@ -156,11 +157,24 @@ fun TrendingScreen(store: TrendingStore, account: AccountStore) {
             pending = accountState.isPending(sheetRepo.fullName),
             onToggleStar = { account.toggleStar(sheetRepo) },
             onToggleWatch = { account.toggleWatch(sheetRepo) },
+            onOpenLists = { listRepo = sheetRepo },
             onHide = {
                 store.dismiss(sheetRepo)
                 store.closeSheet()
             },
             onClose = store::closeSheet,
+        )
+    }
+
+    listRepo?.let { repo ->
+        StarListsDialog(
+            repo = repo,
+            starred = accountState.isStarred(repo.fullName),
+            loadLists = account::starLists,
+            loadMembership = { account.listMembership(repo) },
+            createList = account::createStarList,
+            save = { ids -> account.saveLists(repo, ids) },
+            onClose = { listRepo = null },
         )
     }
 

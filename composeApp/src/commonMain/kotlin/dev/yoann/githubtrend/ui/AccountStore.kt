@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.yoann.githubtrend.core.AuthSession
 import dev.yoann.githubtrend.core.DeviceCode
+import dev.yoann.githubtrend.core.StarList
 import dev.yoann.githubtrend.core.TrendingRepo
 import dev.yoann.githubtrend.data.CoreGateway
 import kotlinx.coroutines.CoroutineScope
@@ -115,6 +116,19 @@ class AccountStore(
             }
         }
     }
+
+    // ── Star lists ─────────────────────────────────────────────────────────
+
+    suspend fun starLists(): List<StarList> = gateway.starLists()
+
+    suspend fun listMembership(repo: TrendingRepo): List<String> =
+        gateway.repoListMembership(repo.owner, repo.repoName).listIds
+
+    suspend fun createStarList(name: String, isPrivate: Boolean): StarList =
+        gateway.createStarList(name, null, isPrivate)
+
+    suspend fun saveLists(repo: TrendingRepo, listIds: List<String>) =
+        gateway.setRepoLists(repo.owner, repo.repoName, listIds)
 
     fun toggleStar(repo: TrendingRepo) = toggle(repo, star = true)
 

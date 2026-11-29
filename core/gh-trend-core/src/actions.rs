@@ -3,6 +3,7 @@ use serde_json::{json, Value};
 use crate::config::Config;
 use crate::db::Db;
 use crate::error::CoreError;
+use crate::graphql::call;
 use crate::http::Http;
 
 /// What GitHub says about the signed-in user for one repository.
@@ -60,7 +61,7 @@ pub fn set_star(
 
     if node.state.starred != starred {
         let query = if starred { ADD_STAR } else { REMOVE_STAR };
-        let payload = graphql(http, config, token, query, json!({ "id": node.id }))?;
+        let payload = call(http, config, token, query, json!({ "id": node.id }))?;
         state.starred = read_bool(
             &payload,
             if starred { "addStar" } else { "removeStar" },
@@ -89,7 +90,7 @@ pub fn set_watch(
 
     if node.state.watching != watching {
         let target = if watching { "SUBSCRIBED" } else { "UNSUBSCRIBED" };
-        let payload = graphql(
+        let payload = call(
             http,
             config,
             token,
@@ -113,7 +114,7 @@ fn node(
     owner: &str,
     name: &str,
 ) -> Result<Node, CoreError> {
-    let payload = graphql(
+    let payload = call(
         http,
         config,
         token,
@@ -121,31 +122,6 @@ fn node(
         json!({ "owner": owner, "name": name }),
     )?;
     parse_node(&payload)
-}
-
-fn graphql(
-    http: &Http,
-    config: &Config,
-    token: &str,
-    query: &str,
-    variables: Value,
-) -> Result<Value, CoreError> {
-    let body = json!({ "query": query, "variables": variables });
-    let payload = http.post_json(&config.github.graph_ql_endpoint, &body, Some(token))?;
-
-    if let Some(errors) = payload.get("errors").and_then(Value::as_array) {
-        let messages: Vec<&str> = errors
-            .iter()
-            .filter_map(|error| error.get("message").and_then(Value::as_str))
-            .collect();
-        if !messages.is_empty() {
-            return Err(CoreError::GraphQl {
-                detail: messages.join("; "),
-            });
-        }
-    }
-
-    Ok(payload)
 }
 
 fn parse_node(payload: &Value) -> Result<Node, CoreError> {

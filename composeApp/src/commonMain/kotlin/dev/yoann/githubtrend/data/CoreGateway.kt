@@ -10,6 +10,8 @@ import dev.yoann.githubtrend.core.LanguageColor
 import dev.yoann.githubtrend.core.LanguageStat
 import dev.yoann.githubtrend.core.Preferences
 import dev.yoann.githubtrend.core.RepoFacts
+import dev.yoann.githubtrend.core.RepoListMembership
+import dev.yoann.githubtrend.core.StarList
 import dev.yoann.githubtrend.core.TrendingRepo
 import dev.yoann.githubtrend.core.TrendingResult
 import kotlinx.coroutines.withContext
@@ -96,6 +98,19 @@ class CoreGateway(dataDir: String = appDataDirectory()) : AutoCloseable {
 
     suspend fun setWatch(owner: String, name: String, watching: Boolean): RepoActionState =
         withContext(ioDispatcher) { core.setWatch(owner, name, watching) }
+
+    // ── Star lists ─────────────────────────────────────────────────────────
+
+    suspend fun starLists(): List<StarList> = withContext(ioDispatcher) { core.starLists() }
+
+    suspend fun repoListMembership(owner: String, name: String): RepoListMembership =
+        withContext(ioDispatcher) { core.repoListMembership(owner, name) }
+
+    suspend fun createStarList(name: String, description: String?, isPrivate: Boolean): StarList =
+        withContext(ioDispatcher) { core.createStarList(name, description, isPrivate) }
+
+    suspend fun setRepoLists(owner: String, name: String, listIds: List<String>) =
+        withContext(ioDispatcher) { core.setRepoLists(owner, name, listIds) }
 
     // ── Hidden repositories ────────────────────────────────────────────────
 
