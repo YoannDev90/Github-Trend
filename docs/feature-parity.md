@@ -58,7 +58,7 @@ Légende : ✅ parité · ⭐ mieux qu'avant · ⚠️ partiel ou différent · 
 | Nombre total de contributeurs | oui | dans la fiche : une requête REST `per_page=1` lit la dernière page du lien | ✅ |
 | Barre de répartition des langages | ❌ | oui, avec réglage on/off | ⭐ |
 | Densité confortable / compacte | ❌ | oui | ⭐ |
-| Actions en ligne | ouvrir, étoiler, veiller, masquer, enregistrer | ouvrir, étoiler, veiller, masquer | ⚠️ |
+| Actions en ligne | ouvrir, étoiler, veiller, masquer, enregistrer | ouvrir, masquer ; étoile, veille et listes dans la fiche | ⚠️ |
 | Pied de liste | compteur | compteur + « N masqués · Restaurer » | ⭐ |
 
 ## 4. Fiche détail
@@ -82,8 +82,8 @@ Légende : ✅ parité · ⭐ mieux qu'avant · ⚠️ partiel ou différent · 
 | Action | Ancien | Nouveau | État |
 |---|---|---|---|
 | Ouvrir dans le navigateur | oui | oui | ✅ |
-| Étoiler / dé-étoiler | GraphQL, avec confirmation optionnelle | REST, mise à jour optimiste, sans confirmation | ⚠️ |
-| Veiller / dé-veiller | GraphQL, avec confirmation optionnelle | REST, sans confirmation | ⚠️ |
+| Étoiler / dé-étoiler | GraphQL, avec confirmation optionnelle | REST, mise à jour optimiste, confirmation réglable (décochée par défaut) | ✅ |
+| Veiller / dé-veiller | GraphQL, avec confirmation optionnelle | REST, mise à jour optimiste, confirmation réglable (décochée par défaut) | ✅ |
 | Enregistrer dans une liste d'étoiles GitHub | oui : lecture des listes, création à la volée | oui : bouton « Listes » dans la fiche, cases à cocher, création à la volée, l'étoile est posée à l'enregistrement | ✅ |
 | Masquer un dépôt | oui | oui | ✅ |
 | Voir les dépôts masqués | oui, fenêtre listant les dépôts | fenêtre : restaurer un dépôt ou tout restaurer | ✅ |
