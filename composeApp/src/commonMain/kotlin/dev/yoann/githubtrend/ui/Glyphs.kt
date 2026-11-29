@@ -7,6 +7,7 @@ import androidx.compose.material.icons.rounded.CallSplit
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
@@ -61,6 +62,11 @@ fun GlyphUser(tint: Color, modifier: Modifier = Modifier.size(16.dp)) {
 @Composable
 fun GlyphClose(tint: Color, modifier: Modifier = Modifier.size(16.dp)) {
     Icon(Icons.Rounded.Close, contentDescription = null, tint = tint, modifier = modifier)
+}
+
+@Composable
+fun GlyphInfo(tint: Color, modifier: Modifier = Modifier.size(16.dp)) {
+    Icon(Icons.Rounded.Info, contentDescription = null, tint = tint, modifier = modifier)
 }
 
 @Composable

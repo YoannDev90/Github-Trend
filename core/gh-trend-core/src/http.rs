@@ -1,3 +1,4 @@
+use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 use std::sync::RwLock;
 use std::time::{Duration, Instant};
 
@@ -25,6 +26,19 @@ pub struct NetworkPolicy {
 pub struct Http {
     client: reqwest::blocking::Client,
     policy: RwLock<NetworkPolicy>,
+    /// Last `x-ratelimit-remaining` and `x-ratelimit-reset` the API sent.
+    /// Anonymous callers only get 60 requests an hour, so the enrichment has to
+    /// know when to stop instead of walking into a wall of 403s.
+    remaining: AtomicI64,
+    reset_at: AtomicU64,
+}
+
+/// What is left of the hourly API quota, as last seen on a response.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Quota {
+    pub remaining: Option<i64>,
+    /// Epoch seconds at which the window resets.
+    pub reset_at: Option<u64>,
 }
 
 impl Http {
@@ -38,12 +52,49 @@ impl Http {
 
         Ok(Self {
             client,
+            remaining: AtomicI64::new(-1),
+            reset_at: AtomicU64::new(0),
             policy: RwLock::new(NetworkPolicy {
                 max_retries: config.trending.max_retries,
                 base_backoff: Duration::from_millis(config.trending.base_backoff_milliseconds),
                 timeout: Duration::from_secs(config.trending.request_timeout_seconds),
             }),
         })
+    }
+
+    /// Remembers the quota headers. Hosts that do not send them (the trending
+    /// API, raw.githubusercontent.com) leave the previous value alone.
+    fn note_quota(&self, response: &reqwest::blocking::Response) {
+        if let Some(remaining) = header(response, "x-ratelimit-remaining")
+            .and_then(|value| value.trim().parse::<i64>().ok())
+        {
+            self.remaining.store(remaining, Ordering::Relaxed);
+        }
+        if let Some(reset) = header(response, "x-ratelimit-reset")
+            .and_then(|value| value.trim().parse::<u64>().ok())
+        {
+            self.reset_at.store(reset, Ordering::Relaxed);
+        }
+    }
+
+    #[cfg(test)]
+    pub fn set_quota_for_tests(&self, remaining: i64) {
+        self.remaining.store(remaining, Ordering::Relaxed);
+    }
+
+    pub fn quota(&self) -> Quota {
+        let remaining = self.remaining.load(Ordering::Relaxed);
+        let reset_at = self.reset_at.load(Ordering::Relaxed);
+        Quota {
+            remaining: (remaining >= 0).then_some(remaining),
+            reset_at: (reset_at > 0).then_some(reset_at),
+        }
+    }
+
+    /// True when the quota is spent, or so low that the next call would be the
+    /// last one. `reserve` keeps a few requests for the detail sheet.
+    pub fn out_of_quota(&self, reserve: i64) -> bool {
+        matches!(self.quota().remaining, Some(remaining) if remaining <= reserve)
     }
 
     /// Applies new timeouts and retry budgets without rebuilding the client,
@@ -146,6 +197,7 @@ impl Http {
                 Ok(response) => {
                     let status = response.status();
                     let remaining = header(&response, "x-ratelimit-remaining");
+                    self.note_quota(&response);
                     let elapsed_ms = started.elapsed().as_millis() as u64;
 
                     // Per-request lines are for a debug session: at the default
@@ -272,6 +324,25 @@ mod tests {
         assert_eq!(
             redact("https://api.github.com/rate_limit"),
             "https://api.github.com/rate_limit"
+        );
+    }
+
+    #[test]
+    fn the_quota_starts_unknown_and_respects_the_reserve() {
+        let http = Http::new(&Config::default()).unwrap();
+        assert_eq!(http.quota(), Quota { remaining: None, reset_at: None });
+        assert!(!http.out_of_quota(2), "an unknown quota must not stop the batch");
+
+        http.remaining.store(3, Ordering::Relaxed);
+        http.reset_at.store(1_800_000_000, Ordering::Relaxed);
+        assert!(!http.out_of_quota(2));
+        assert!(http.out_of_quota(3), "the reserve itself counts as spent");
+
+        http.remaining.store(0, Ordering::Relaxed);
+        assert!(http.out_of_quota(0));
+        assert_eq!(
+            http.quota(),
+            Quota { remaining: Some(0), reset_at: Some(1_800_000_000) }
         );
     }
 

@@ -3,7 +3,7 @@
     <string name="app_name">GitHub Trend</string>
     <string name="search_placeholder">Rechercher un dépôt, un langage…</string>
     <string name="period">Période</string>
-    <string name="range_today">Aujourd\'hui</string>
+    <string name="range_today">Aujourd'hui</string>
     <string name="range_week">Cette semaine</string>
     <string name="range_month">Ce mois</string>
     <string name="range_all">Tout temps</string>
@@ -24,18 +24,19 @@
         <item quantity="other">%1$d dépôts</item>
     </plurals>
     <string name="no_results">Aucun dépôt ne correspond à cette recherche.</string>
+    <string name="quota_exhausted">GitHub limite à 60 requêtes anonymes par heure : licences, topics et compteurs sont en pause jusqu'au prochain quota. Se connecter monte à 5 000.</string>
     <string name="show_language_feed">Voir les tendances en %1$s</string>
-    <string name="boot_failed">Le noyau natif n\'a pas pu démarrer. Vérifiez le dossier de base de données et la bibliothèque embarquée.</string>
+    <string name="boot_failed">Le noyau natif n'a pas pu démarrer. Vérifiez le dossier de base de données et la bibliothèque embarquée.</string>
     <string name="sign_in">Se connecter</string>
     <string name="sign_out">Se déconnecter</string>
     <string name="device_code_title">Connexion à GitHub</string>
-    <string name="device_code_body">Ouvre la page GitHub et saisis ce code. L\'application se connecte toute seule dès que tu valides.</string>
+    <string name="device_code_body">Ouvre la page GitHub et saisis ce code. L'application se connecte toute seule dès que tu valides.</string>
     <string name="copy_code">Copier le code</string>
     <string name="open_browser">Ouvrir la page</string>
     <string name="waiting_approval">En attente de validation…</string>
     <string name="cancel">Annuler</string>
     <string name="star">Mettre une étoile</string>
-    <string name="unstar">Retirer l\'étoile</string>
+    <string name="unstar">Retirer l'étoile</string>
     <string name="watch">Suivre</string>
     <string name="unwatch">Ne plus suivre</string>
     <string name="signed_in_as">Connecté en tant que %1$s</string>
@@ -100,7 +101,7 @@
     <string name="accent_label">Accent</string>
     <string name="accent_auto">Auto</string>
     <string name="preview_label">Aperçu</string>
-    <string name="theme_reset">Réinitialiser l\'accent</string>
+    <string name="theme_reset">Réinitialiser l'accent</string>
     <string name="density">Densité</string>
     <string name="density_comfortable">Confortable</string>
     <string name="density_compact">Compact</string>
@@ -114,7 +115,7 @@
     <string name="trending_ttl">Flux trending</string>
     <string name="details_ttl">Détails des dépôts</string>
     <string name="network">Réseau</string>
-    <string name="timeout">Délai d\'expiration</string>
+    <string name="timeout">Délai d'expiration</string>
     <string name="retries">Tentatives</string>
     <string name="logs">Journaux</string>
     <string name="log_level">Niveau</string>

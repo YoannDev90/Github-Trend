@@ -1,5 +1,6 @@
 package dev.yoann.githubtrend.data
 
+import dev.yoann.githubtrend.core.ApiQuota
 import dev.yoann.githubtrend.core.AuthSession
 import dev.yoann.githubtrend.core.CacheStats
 import dev.yoann.githubtrend.core.CacheTable
@@ -56,6 +57,9 @@ class CoreGateway(dataDir: String = appDataDirectory()) : AutoCloseable {
     /** Every language, ordered by how much of it the cache has seen. */
     suspend fun languageStats(force: Boolean = false): List<LanguageStat> =
         withContext(ioDispatcher) { core.languageStats(force) }
+
+    /** What is left of the hourly API quota, read from the last response headers. */
+    suspend fun apiQuota(): ApiQuota = withContext(ioDispatcher) { core.apiQuota() }
 
     suspend fun cacheStats(): CacheStats = withContext(ioDispatcher) { core.cacheStats() }
 

@@ -4,6 +4,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import dev.yoann.githubtrend.core.ApiQuota
 import dev.yoann.githubtrend.core.CoreException
 import dev.yoann.githubtrend.core.DataSource
 import dev.yoann.githubtrend.core.CacheStats
@@ -72,7 +73,20 @@ data class TrendingUiState(
     val facts: Map<String, RepoFacts> = emptyMap(),
     /** slug of the repository whose detail sheet is open. */
     val sheet: String? = null,
+    /** What is left of the hourly API quota, refreshed after each enrichment. */
+    val quota: ApiQuota? = null,
 ) {
+    /**
+     * True when GitHub's hourly allowance is spent and some rows are still
+     * bare, which is the only case the notice explains. Requiring bare rows
+     * also keeps a quota read before the window reset from nagging over a
+     * fully enriched feed.
+     */
+    val quotaExhausted: Boolean
+        get() = prefs.enrichmentLimit > 0u &&
+            quota?.depleted == true &&
+            repos.any { it.fullName !in facts }
+
     /**
      * Feed languages first (most represented first), then the whole catalogue.
      * [feedLanguages] is only refreshed from an unfiltered page: rebuilding it
@@ -251,15 +265,23 @@ class TrendingStore(
      */
     fun loadFacts(repos: List<TrendingRepo>) {
         val budget = state.prefs.enrichmentLimit.toInt()
-        if (budget == 0) return
-        val missing = repos.map { it.fullName }.filter { it !in state.facts }.take(budget)
-        if (missing.isEmpty()) return
+        val missing = if (budget == 0) {
+            emptyList()
+        } else {
+            repos.map { it.fullName }.filter { it !in state.facts }.take(budget)
+        }
 
         scope.launch {
-            runCatching { gateway.repoFacts(missing) }.onSuccess { fetched ->
-                if (fetched.isEmpty()) return@onSuccess
-                state = state.copy(facts = state.facts + fetched.associateBy { it.fullName })
+            if (missing.isNotEmpty()) {
+                runCatching { gateway.repoFacts(missing) }.onSuccess { fetched ->
+                    if (fetched.isNotEmpty()) {
+                        state = state.copy(facts = state.facts + fetched.associateBy { it.fullName })
+                    }
+                }
             }
+            // Read even when nothing was asked for: the quota is what explains
+            // a feed whose rows came back bare.
+            runCatching { gateway.apiQuota() }.onSuccess { state = state.copy(quota = it) }
         }
     }
 

@@ -23,6 +23,13 @@ const LANGUAGE_LIMIT: usize = 12;
 /// Rows enriched per load when the caller is anonymous.
 const REST_BUDGET: usize = 12;
 
+/// Requests kept in hand when the quota runs low, so opening a detail sheet
+/// still works after a feed has eaten the hourly allowance.
+pub const QUOTA_RESERVE: i64 = 2;
+
+/// The REST path asks for the repository and then for its contributors.
+const REQUESTS_PER_REPO: i64 = 2;
+
 #[derive(Debug, Clone, PartialEq, uniffi::Record, serde::Serialize, serde::Deserialize)]
 pub struct LanguageShare {
     pub name: String,
@@ -475,6 +482,17 @@ fn fetch_graph_ql(
     fetched
 }
 
+/// How many rows the REST path can afford: two requests each, minus the
+/// reserve kept for the detail sheets. Until a response has been seen the
+/// historical dozen stands in.
+fn rest_budget(http: &Http, wanted: usize) -> usize {
+    let Some(remaining) = http.quota().remaining else {
+        return wanted.min(REST_BUDGET);
+    };
+    let affordable = (remaining - QUOTA_RESERVE).max(0) / REQUESTS_PER_REPO;
+    wanted.min(affordable.max(1) as usize)
+}
+
 fn fetch_rest(
     db: &Db,
     http: &Http,
@@ -484,14 +502,24 @@ fn fetch_rest(
 ) -> Vec<RepoFacts> {
     let base = config.github.api_base_url.trim_end_matches('/');
     let mut fetched = Vec::new();
-    // Two requests per repository against a 60 an hour anonymous quota: a
-    // dozen rows is what fits comfortably, the rest arrives on the next load.
-    for slug in slugs.iter().take(REST_BUDGET) {
+    for slug in slugs.iter().take(rest_budget(http, slugs.len())) {
+        // Stopping one request early beats a dozen 403s: the quota refills in an
+        // hour, and the rows already answered keep their counters.
+        if http.out_of_quota(QUOTA_RESERVE) {
+            tracing::warn!(
+                quota = ?http.quota(),
+                "anonymous API quota spent, leaving the rest of the rows bare"
+            );
+            break;
+        }
         let (owner, name) = slug.split_once('/').unwrap_or((slug.as_str(), ""));
         let repo = match http.get_json(&format!("{base}/repos/{owner}/{name}"), None) {
             Ok(payload) => payload,
             Err(err) => {
                 tracing::warn!(slug, %err, "REST repository fetch failed");
+                if http.out_of_quota(QUOTA_RESERVE) {
+                    break;
+                }
                 continue;
             }
         };
@@ -682,6 +710,26 @@ mod tests {
         assert_eq!(facts.languages[0].percent, 75.0);
         assert_eq!(facts.languages[1].color, None, "colours come from the catalogue");
         assert_eq!(facts.latest_release, None);
+    }
+
+    #[test]
+    fn the_rest_budget_follows_the_quota_and_keeps_the_reserve() {
+        let http = Http::new(&Config::default()).unwrap();
+
+        assert_eq!(rest_budget(&http, 20), REST_BUDGET, "no response yet");
+
+        http.set_quota_for_tests(60);
+        assert_eq!(rest_budget(&http, 20), 20, "a fresh hour covers the whole feed");
+        assert_eq!(rest_budget(&http, 5), 5, "never more rows than asked for");
+
+        http.set_quota_for_tests(20);
+        assert_eq!(rest_budget(&http, 20), 9, "twenty left, two kept in hand");
+
+        http.set_quota_for_tests(3);
+        assert_eq!(rest_budget(&http, 20), 1, "a starving quota still tries one row");
+
+        http.set_quota_for_tests(0);
+        assert_eq!(rest_budget(&http, 20), 1);
     }
 
     #[test]

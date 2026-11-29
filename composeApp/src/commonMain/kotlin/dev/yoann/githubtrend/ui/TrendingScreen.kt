@@ -86,6 +86,7 @@ import dev.yoann.githubtrend.resources.logo
 import dev.yoann.githubtrend.resources.no_results
 import dev.yoann.githubtrend.resources.open
 import dev.yoann.githubtrend.resources.period
+import dev.yoann.githubtrend.resources.quota_exhausted
 import dev.yoann.githubtrend.resources.range_all
 import dev.yoann.githubtrend.resources.range_month
 import dev.yoann.githubtrend.resources.range_today
@@ -95,6 +96,7 @@ import dev.yoann.githubtrend.resources.repo_count
 import dev.yoann.githubtrend.resources.restore
 import dev.yoann.githubtrend.resources.retry
 import dev.yoann.githubtrend.resources.search_placeholder
+import dev.yoann.githubtrend.resources.sign_in
 import dev.yoann.githubtrend.resources.source_cache
 import dev.yoann.githubtrend.resources.source_network
 import dev.yoann.githubtrend.resources.source_stale
@@ -661,6 +663,10 @@ private fun TrendingContent(
                 LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 2.dp))
             }
 
+            if (state.quotaExhausted) {
+                QuotaNotice(signedIn = accountState.signedIn, onSignIn = account::signIn)
+            }
+
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
                     state.error != null && state.repos.isEmpty() -> ErrorState(state.error, onRefresh)
@@ -692,6 +698,42 @@ private fun TrendingContent(
                 }
             }
         }
+        }
+    }
+}
+
+/**
+ * Signed out, GitHub allows sixty requests an hour and a full feed costs two
+ * per row. When that runs out the rows keep their name and description but lose
+ * licence, topics and counters, which looked like a rendering bug.
+ */
+@Composable
+private fun QuotaNotice(signedIn: Boolean, onSignIn: () -> Unit) {
+    Surface(
+        Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    ) {
+        Row(
+            Modifier.padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            GlyphInfo(MaterialTheme.colorScheme.onSurfaceVariant, Modifier.size(15.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                stringResource(Res.string.quota_exhausted),
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.weight(1f),
+            )
+            if (!signedIn) {
+                TextButton(
+                    onClick = onSignIn,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                ) {
+                    Text(stringResource(Res.string.sign_in), style = MaterialTheme.typography.labelSmall)
+                }
+            }
         }
     }
 }

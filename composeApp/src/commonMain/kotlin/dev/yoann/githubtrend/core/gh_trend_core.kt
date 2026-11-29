@@ -733,6 +733,8 @@ internal object IntegrityCheckingUniffiLib {
     }
 
     internal fun ensureInitialized() = Unit
+    external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_api_quota(
+    ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_auth_await(
     ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_auth_begin(
@@ -834,6 +836,8 @@ internal object UniffiLib {
     ): Unit
     external fun uniffi_gh_trend_core_fn_constructor_ghtrendcore_new(`dataDir`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Long
+    external fun uniffi_gh_trend_core_fn_method_ghtrendcore_api_quota(`ptr`: Long,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_auth_await(`ptr`: Long,`deviceCode`: RustBuffer.ByValue,`intervalSeconds`: Long,`expiresInSeconds`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_auth_begin(`ptr`: Long,uniffi_out_err: Pointer, 
@@ -1025,6 +1029,9 @@ private fun uniffiCheckContractApiVersion(lib: IntegrityCheckingUniffiLib) {
 }
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
+    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_api_quota() and 0xFFFF) != 45101) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_auth_await() and 0xFFFF) != 11553) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1369,6 +1376,29 @@ public object FfiConverterULong: FfiConverter<ULong, Long> {
 /**
  * @suppress
  */
+public object FfiConverterLong: FfiConverter<Long, Long> {
+    override fun lift(value: Long): Long {
+        return value
+    }
+
+    override fun read(buf: ByteBuffer): Long {
+        return buf.getLong()
+    }
+
+    override fun lower(value: Long): Long {
+        return value
+    }
+
+    override fun allocationSize(value: Long) = 8UL
+
+    override fun write(value: Long, buf: ByteBuffer) {
+        buf.putLong(value)
+    }
+}
+
+/**
+ * @suppress
+ */
 public object FfiConverterDouble: FfiConverter<Double, Double> {
     override fun lift(value: Double): Double {
         return value
@@ -1570,6 +1600,12 @@ public object FfiConverterString: FfiConverter<String, RustBuffer.ByValue> {
  * methods are cheap to call from any thread.
  */
 public interface GhTrendCoreInterface {
+    
+    /**
+     * What is left of the hourly API quota, as last seen on a response. No
+     * network call: the headers come with every request the app already makes.
+     */
+    fun `apiQuota`(): ApiQuota
     
     /**
      * Blocks until the user approves the code in their browser.
@@ -1845,6 +1881,23 @@ open class GhTrendCore: Disposable, AutoCloseable, GhTrendCoreInterface
             }
         }
     }
+
+    
+    /**
+     * What is left of the hourly API quota, as last seen on a response. No
+     * network call: the headers come with every request the app already makes.
+     */override fun `apiQuota`(): ApiQuota {
+            return FfiConverterTypeApiQuota.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_gh_trend_core_fn_method_ghtrendcore_api_quota(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
 
     
     /**
@@ -2495,6 +2548,69 @@ public object FfiConverterTypeGhTrendCore: FfiConverter<GhTrendCore, Long> {
 
     override fun write(value: GhTrendCore, buf: ByteBuffer) {
         buf.putLong(lower(value))
+    }
+}
+
+
+
+/**
+ * What is left of the hourly GitHub API quota. Signed out it is sixty
+ * requests, which a couple of feeds exhaust, so the UI can say why the rows
+ * suddenly lost their counters instead of looking broken.
+ */
+data class ApiQuota (
+    /**
+     * `None` until a GitHub response has been seen.
+     */
+    val `remaining`: kotlin.Long?
+    , 
+    /**
+     * Epoch seconds at which the window refills.
+     */
+    val `resetAt`: kotlin.ULong?
+    , 
+    val `authenticated`: kotlin.Boolean
+    , 
+    /**
+     * Too little left to enrich the rest of the feed: the rows will show
+     * their name, description and stars only.
+     */
+    val `depleted`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeApiQuota: FfiConverterRustBuffer<ApiQuota> {
+    override fun read(buf: ByteBuffer): ApiQuota {
+        return ApiQuota(
+            FfiConverterOptionalLong.read(buf),
+            FfiConverterOptionalULong.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ApiQuota) = (
+            FfiConverterOptionalLong.allocationSize(value.`remaining`) +
+            FfiConverterOptionalULong.allocationSize(value.`resetAt`) +
+            FfiConverterBoolean.allocationSize(value.`authenticated`) +
+            FfiConverterBoolean.allocationSize(value.`depleted`)
+    )
+
+    override fun write(value: ApiQuota, buf: ByteBuffer) {
+            FfiConverterOptionalLong.write(value.`remaining`, buf)
+            FfiConverterOptionalULong.write(value.`resetAt`, buf)
+            FfiConverterBoolean.write(value.`authenticated`, buf)
+            FfiConverterBoolean.write(value.`depleted`, buf)
     }
 }
 
@@ -3974,6 +4090,38 @@ public object FfiConverterOptionalULong: FfiConverterRustBuffer<kotlin.ULong?> {
         } else {
             buf.put(1)
             FfiConverterULong.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalLong: FfiConverterRustBuffer<kotlin.Long?> {
+    override fun read(buf: ByteBuffer): kotlin.Long? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterLong.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.Long?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterLong.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.Long?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterLong.write(value, buf)
         }
     }
 }

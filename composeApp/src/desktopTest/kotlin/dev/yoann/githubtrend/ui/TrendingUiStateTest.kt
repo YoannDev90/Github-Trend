@@ -1,5 +1,7 @@
 package dev.yoann.githubtrend.ui
 
+import dev.yoann.githubtrend.core.ApiQuota
+import dev.yoann.githubtrend.core.RepoFacts
 import dev.yoann.githubtrend.core.TrendingRepo
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -70,6 +72,73 @@ class TrendingUiStateTest {
         val state = TrendingUiState(selectedLanguages = setOf("Rust", "Swift", "Go"))
         assertEquals(listOf("Go", "Rust", "Swift"), state.fetchLanguages)
     }
+
+    @Test
+    fun the_quota_notice_only_shows_when_the_allowance_is_spent() {
+        val spent = ApiQuota(
+            remaining = 0L,
+            resetAt = 1_800_000_000uL,
+            authenticated = false,
+            depleted = true,
+        )
+        val left = ApiQuota(
+            remaining = 12L,
+            resetAt = 1_800_000_000uL,
+            authenticated = false,
+            depleted = false,
+        )
+
+        val bare = repo("Rust", "rust-lang/rust")
+        assertEquals(true, TrendingUiState(repos = listOf(bare), quota = spent).quotaExhausted)
+        assertEquals(
+            false,
+            TrendingUiState(repos = listOf(bare), quota = left).quotaExhausted,
+        )
+        assertEquals(
+            false,
+            TrendingUiState(repos = listOf(bare), quota = null).quotaExhausted,
+            "nothing seen yet",
+        )
+        assertEquals(
+            false,
+            TrendingUiState(
+                repos = listOf(bare),
+                quota = spent,
+                prefs = TrendingUiState().prefs.copy(enrichmentLimit = 0u),
+            ).quotaExhausted,
+            "enrichment is switched off on purpose",
+        )
+        assertEquals(
+            false,
+            TrendingUiState(
+                repos = listOf(bare),
+                facts = mapOf("rust-lang/rust" to enriched("rust-lang/rust")),
+                quota = spent,
+            ).quotaExhausted,
+            "every row is enriched, the notice would be noise",
+        )
+    }
+
+    private fun enriched(fullName: String) = RepoFacts(
+        fullName = fullName,
+        stars = 1uL,
+        forks = 0uL,
+        watchers = 0uL,
+        openIssues = 0uL,
+        openPulls = 0uL,
+        license = "MIT",
+        topics = emptyList(),
+        primaryLanguage = "Rust",
+        languages = emptyList(),
+        pushedSecondsAgo = 60uL,
+        createdSecondsAgo = 60uL,
+        isArchived = false,
+        sizeKb = 1uL,
+        homepage = null,
+        latestRelease = null,
+        latestReleaseSecondsAgo = null,
+        contributorsTotal = null,
+    )
 
     private fun repo(language: String, fullName: String): TrendingRepo {
         val parts = fullName.split("/")

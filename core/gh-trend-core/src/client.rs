@@ -16,7 +16,7 @@ use crate::logging::{self, LogScope};
 use crate::model::{LanguageColor, TrendingRepo};
 use crate::popularity;
 use crate::prefs::{self, Preferences};
-use crate::trending::{self, TrendingResult};
+use crate::trending::{self, ApiQuota, TrendingResult};
 use crate::vault::Vault;
 
 #[derive(Debug, Clone, uniffi::Record)]
@@ -397,6 +397,20 @@ impl GhTrendCore {
             "repository facts fetched"
         );
         Ok(facts)
+    }
+
+    /// What is left of the hourly API quota, as last seen on a response. No
+    /// network call: the headers come with every request the app already makes.
+    pub fn api_quota(&self) -> ApiQuota {
+        let quota = self.http.quota();
+        ApiQuota {
+            remaining: quota.remaining,
+            reset_at: quota.reset_at,
+            authenticated: auth::token(&self.db, &self.vault).is_ok(),
+            depleted: quota
+                .remaining
+                .is_some_and(|remaining| remaining <= facts::QUOTA_RESERVE),
+        }
     }
 
     /// How many people contributed to a repository.
