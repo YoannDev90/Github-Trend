@@ -26,6 +26,8 @@ Légende : ✅ parité · ⭐ mieux qu'avant · ⚠️ partiel ou différent · 
 | Indicateur de provenance | non | pastille `live` / `cached` / `stale` | ⭐ |
 | Repli sur cache expiré si le réseau échoue | partiel | explicite (`stale`) | ⭐ |
 | Enrichissement des dépôts | unitaire, en flux, 20 requêtes parallèles | GraphQL par lots d'alias, taille réglable (0–40) | ⭐ |
+| Quota horaire de l'API | non surveillé, les lignes perdaient leurs compteurs sans explication | `X-RateLimit` lu à chaque réponse, budget REST dimensionné sur le reste, avis « quota épuisé » au-dessus de la liste avec un bouton de connexion | ⭐ |
+| Réponse vide de l'amont | écran vide, réessai manuel | redemandée jusqu'à trois fois avant d'être crue | ⭐ |
 | États vides / erreur / réessai | messages de barre d'état | écrans dédiés + bouton réessayer | ⭐ |
 
 ## 2. Filtres et recherche
@@ -182,8 +184,8 @@ Légende : ✅ parité · ⭐ mieux qu'avant · ⚠️ partiel ou différent · 
 | Cœur partagé desktop / Android | oui (C#) | oui (Rust + UniFFI) | ✅ |
 | Base de données | SQLite (SQLitePCLRaw) | SQLite (rusqlite) | ✅ |
 | Requêtes GraphQL | fichiers `.graphql` + chargeur | requêtes construites en Rust, alias par lot | ⚠️ |
-| Politique réseau | retry + jitter + veille de quota (`X-RateLimit`, `Retry-After`) | retry + backoff, lecture des en-têtes de quota pour les logs | ✅ |
-| Tests automatisés | ❌ | 70 tests Rust, 6 fichiers Kotlin | ⭐ |
+| Politique réseau | retry + jitter + veille de quota (`X-RateLimit`, `Retry-After`) | retry + backoff, `X-RateLimit` mémorisé et répercuté dans l'UI, deux requêtes gardées en réserve | ✅ |
+| Tests automatisés | ❌ | 82 tests Rust, 6 fichiers Kotlin | ⭐ |
 | CI | build + release | build + tests + données de langages + préversion avec captures | ⭐ |
 | Dépendances vulnérables | a déjà nécessité une montée de SQLitePCLRaw | auditées par `cargo`/Gradle | ⭐ |
 

@@ -58,6 +58,16 @@ Gotchas learned the hard way:
   target: prefer the `--settings` / `--theme` / `--log` switches.
 - Avatars: the feed asks GitHub for `s=40`, so the core rewrites the query to
   `s=160` (`text::avatar_url`). Anything smaller is visibly muddy at 22 dp.
+- The trending upstream answers `[]` on roughly half its requests while it
+  struggles: a "Nothing to show yet" screen is usually that, not a bug. The
+  core now asks again up to `EMPTY_FEED_ATTEMPTS` times before believing it.
+- Anonymous GitHub allows 60 requests an hour and a full feed costs two per
+  row. `Http` remembers `x-ratelimit-remaining`/`-reset`, `facts::rest_budget`
+  sizes the REST batch from what is left minus `QUOTA_RESERVE`, and the UI
+  explains the bare rows instead of leaving them unexplained. To see the
+  notice by hand, spend the quota: toggle two languages with a fresh window.
+- Compose resources are not Android resources: a French apostrophe is a plain
+  `'` in `values-fr/strings.xml`. `\'` renders with the backslash.
 - Language ranking is data, not app logic: `.github/workflows/languages.yml`
   runs monthly and writes `data/languages.json` = the Octoverse base order
   (`data/octoverse-baseline.json`, editorial, no API) plus GitHub repository
