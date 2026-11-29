@@ -134,10 +134,10 @@
     <string name="backup_loaded">Réglages restaurés.</string>
     <string name="log_copy">Copier</string>
     <string name="log_copied">Copié</string>
-    <string name="log_clear_current">Supprimer ce fichier</string>
-    <string name="log_clear_all">Tout supprimer</string>
-    <string name="log_clear_confirm">Supprimer les journaux ?</string>
-    <string name="log_deleted">%1$d fichier(s) supprimé(s)</string>
+    <string name="log_clear_current">Vider ce fichier</string>
+    <string name="log_clear_all">Vider tous les fichiers</string>
+    <string name="log_clear_confirm">Vider les journaux ?</string>
+    <string name="log_deleted">%1$d fichier(s) vidé(s)</string>
     <string name="log_levels_all">Tous</string>
     <string name="log_pause">Pause</string>
     <string name="log_resume">Reprendre</string>
@@ -149,4 +149,5 @@
     <string name="confirm_unstar_body">%1$s quitte vos dépôts étoilés.</string>
     <string name="confirm_unwatch_title">Arrêter de suivre ?</string>
     <string name="confirm_unwatch_body">Vous ne recevrez plus les notifications de %1$s.</string>
+    <string name="homepage">Page du projet ↗</string>
 </resources>

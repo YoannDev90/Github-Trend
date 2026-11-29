@@ -134,10 +134,10 @@
     <string name="backup_loaded">Settings restored.</string>
     <string name="log_copy">Copy</string>
     <string name="log_copied">Copied</string>
-    <string name="log_clear_current">Delete this file</string>
-    <string name="log_clear_all">Delete all</string>
-    <string name="log_clear_confirm">Delete the log files?</string>
-    <string name="log_deleted">%1$d file(s) deleted</string>
+    <string name="log_clear_current">Empty this file</string>
+    <string name="log_clear_all">Empty all files</string>
+    <string name="log_clear_confirm">Empty the log files?</string>
+    <string name="log_deleted">%1$d file(s) emptied</string>
     <string name="log_levels_all">All</string>
     <string name="log_pause">Pause</string>
     <string name="log_resume">Resume</string>
@@ -149,4 +149,5 @@
     <string name="confirm_unstar_body">%1$s leaves your starred repositories.</string>
     <string name="confirm_unwatch_title">Stop watching?</string>
     <string name="confirm_unwatch_body">You stop receiving notifications from %1$s.</string>
+    <string name="homepage">Project homepage ↗</string>
 </resources>

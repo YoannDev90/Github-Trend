@@ -221,20 +221,41 @@ pub fn clear(scope: LogScope) -> Result<u64, CoreError> {
     let Some(target) = target() else {
         return Ok(0);
     };
+    let current = log_file();
     let files: Vec<PathBuf> = match scope {
-        LogScope::Current => log_file().into_iter().collect(),
-        LogScope::All => log_files(&target.directory, &target.prefix),
+        LogScope::Current => Vec::new(),
+        LogScope::All => log_files(&target.directory, &target.prefix)
+            .into_iter()
+            .filter(|path| Some(path) != current.as_ref())
+            .collect(),
     };
 
-    let mut removed = 0;
+    let mut cleared = 0;
     for path in files {
         std::fs::remove_file(&path).map_err(|err| CoreError::Config {
             detail: format!("cannot delete {}: {err}", path.display()),
         })?;
-        removed += 1;
+        cleared += 1;
     }
-    tracing::info!(?scope, removed, "log files deleted");
-    Ok(removed)
+
+    // The subscriber keeps today's file open, so deleting it would leave the
+    // bytes in an orphan inode and the next lines would vanish with it.
+    // Truncating empties what the writer keeps appending to.
+    if let Some(path) = current {
+        let file = std::fs::OpenOptions::new()
+            .write(true)
+            .open(&path)
+            .map_err(|err| CoreError::Config {
+                detail: format!("cannot empty {}: {err}", path.display()),
+            })?;
+        file.set_len(0).map_err(|err| CoreError::Config {
+            detail: format!("cannot empty {}: {err}", path.display()),
+        })?;
+        cleared += 1;
+    }
+
+    tracing::info!(?scope, cleared, "log files cleared");
+    Ok(cleared)
 }
 
 fn tail_of(path: &Path, lines: usize) -> String {

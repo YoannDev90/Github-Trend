@@ -202,7 +202,9 @@ fun LogViewerDialog(
             LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
             Column(
-                Modifier.fillMaxWidth(0.96f).widthIn(max = 900.dp).heightIn(max = 640.dp).padding(20.dp)
+                // A dialog wraps its content, so `fillMaxWidth` alone left the
+                // monospace text wrapping every sixty characters.
+                Modifier.widthIn(min = 680.dp, max = 900.dp).heightIn(max = 640.dp).padding(20.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
