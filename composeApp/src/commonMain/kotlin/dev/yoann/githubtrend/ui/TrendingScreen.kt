@@ -107,6 +107,7 @@ private val CardShape = RoundedCornerShape(14.dp)
 fun TrendingScreen(store: TrendingStore, account: AccountStore) {
     val state = store.state
     var showSettings by remember { mutableStateOf(false) }
+    var showHidden by remember { mutableStateOf(false) }
     val accountState = account.state
 
     LaunchedEffect(accountState.signedIn, state.repos) {
@@ -116,6 +117,17 @@ fun TrendingScreen(store: TrendingStore, account: AccountStore) {
         store.loadFacts(state.repos)
     }
     DeviceCodeDialog(accountState, onCancel = account::cancelSignIn)
+    if (showHidden) {
+        HiddenReposDialog(
+            hidden = state.dismissed,
+            onRestore = store::restoreOne,
+            onRestoreAll = {
+                store.restoreHidden()
+                showHidden = false
+            },
+            onClose = { showHidden = false },
+        )
+    }
 
     // Settings is a page, not an overlay: it takes the window while it is open.
     if (showSettings) {
@@ -177,7 +189,7 @@ fun TrendingScreen(store: TrendingStore, account: AccountStore) {
                     onClearLanguages = store::clearLanguages,
                     account = account,
                     onDismiss = store::dismiss,
-                    onRestoreHidden = store::restoreHidden,
+                    onOpenHidden = { showHidden = true },
                     onOpenSettings = { store.refreshStats(); showSettings = true },
                     onOpenSheet = store::openSheet,
                     compact = false,
@@ -195,7 +207,7 @@ fun TrendingScreen(store: TrendingStore, account: AccountStore) {
                     onClearLanguages = store::clearLanguages,
                     account = account,
                     onDismiss = store::dismiss,
-                    onRestoreHidden = store::restoreHidden,
+                    onOpenHidden = { showHidden = true },
                     onOpenSettings = { store.refreshStats(); showSettings = true },
                     onOpenSheet = store::openSheet,
                     compact = true,
@@ -445,7 +457,7 @@ private fun TrendingContent(
     onClearLanguages: () -> Unit,
     account: AccountStore,
     onDismiss: (TrendingRepo) -> Unit,
-    onRestoreHidden: () -> Unit,
+    onOpenHidden: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenSheet: (TrendingRepo) -> Unit,
     compact: Boolean,
@@ -477,12 +489,11 @@ private fun TrendingContent(
                         if (state.hiddenCount > 0) {
                             Text("  ·  ", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline)
                             TextButton(
-                                onClick = onRestoreHidden,
+                                onClick = onOpenHidden,
                                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
                             ) {
                                 Text(
-                                    "${stringResource(Res.string.hidden_count, state.hiddenCount)} · " +
-                                        stringResource(Res.string.restore),
+                                    stringResource(Res.string.hidden_count, state.hiddenCount),
                                     style = MaterialTheme.typography.labelSmall,
                                 )
                             }

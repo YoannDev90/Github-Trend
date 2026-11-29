@@ -264,6 +264,17 @@ class TrendingStore(
         }
     }
 
+    /** Puts one hidden repository back without touching the others. */
+    fun restoreOne(slug: String) {
+        if (slug !in state.dismissed) return
+        state = state.copy(dismissed = state.dismissed - slug)
+        scope.launch {
+            runCatching { gateway.restoreRepo(slug) }
+            paintFromCache()
+            refresh(force = false)
+        }
+    }
+
     private fun loadDismissed() {
         scope.launch {
             runCatching { gateway.dismissedRepos() }.onSuccess { slugs ->

@@ -38,6 +38,10 @@
     <string name="dismiss">Masquer</string>
     <string name="restore">Réafficher</string>
     <string name="hidden_count">%1$d masqué(s)</string>
+    <string name="hidden_title">Dépôts masqués</string>
+    <string name="hidden_hint">Ils restent hors du flux jusqu'à ce que vous les réaffichiez.</string>
+    <string name="hidden_empty">Aucun dépôt masqué.</string>
+    <string name="restore_all">Tout réafficher</string>
     <string name="settings">Réglages</string>
     <string name="close">Fermer</string>
     <string name="appearance">Apparence</string>

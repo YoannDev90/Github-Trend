@@ -38,6 +38,10 @@
     <string name="dismiss">Hide</string>
     <string name="restore">Show again</string>
     <string name="hidden_count">%1$d hidden</string>
+    <string name="hidden_title">Hidden repositories</string>
+    <string name="hidden_hint">They stay out of the feed until you show them again.</string>
+    <string name="hidden_empty">No hidden repository.</string>
+    <string name="restore_all">Restore all</string>
     <string name="settings">Settings</string>
     <string name="close">Close</string>
     <string name="appearance">Appearance</string>
