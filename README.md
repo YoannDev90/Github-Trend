@@ -162,6 +162,21 @@ packed under `lib/<abi>/`.
 The Kotlin side never talks HTTP or SQL: `CoreGateway` is the only door into the
 Rust core, and it moves every blocking call onto `Dispatchers.IO`.
 
+## Language ranking
+
+GitHub has no endpoint that ranks languages, and Octoverse publishes a ranking
+once a year with no API. So the order is data, generated in CI and shipped as a
+file the app downloads:
+
+- `data/octoverse-baseline.json` is the editorial base (Octoverse 2025, monthly
+  contributors): TypeScript, Python, JavaScript, Java, C#.
+- `.github/workflows/languages.yml` runs monthly, counts repositories per
+  language with the GitHub search API, and commits `data/languages.json`:
+  Octoverse order first, the repository count as the monthly indicator.
+- The core fetches that file (`popularityUrl` in the config), caches the parsed
+  list for 30 days in `popularity_cache`, and falls back to the cache when the
+  file is unreachable. Regenerate it locally with `make languages`.
+
 ## Data compatibility
 
 The app reuses the data folder and SQLite schema of previous releases

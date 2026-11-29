@@ -54,7 +54,10 @@ pub fn ranking(db: &Db, http: &Http, config: &Config, force: bool) -> Vec<Langua
                 ) {
                     tracing::warn!(%err, "failed to persist popularity cache");
                 }
-                tracing::debug!(languages = ranks.len(), "worldwide language ranking loaded");
+                tracing::info!(
+                    languages = ranks.len(),
+                    "worldwide language ranking fetched from network"
+                );
                 ranks
             }
             Err(err) => {
