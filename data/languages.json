@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-29T09:57:53Z",
+  "generatedAt": "2026-12-02T00:01:04Z",
   "base": {
     "name": "Octoverse",
     "edition": 2025,
@@ -10,265 +10,265 @@
   "indicator": {
     "name": "GitHub repository count",
     "endpoint": "https://api.github.com/search/repositories",
-    "measuredAt": "2026-11-29"
+    "measuredAt": "2026-12-02"
   },
   "languages": [
     {
       "language": "TypeScript",
       "octoverseRank": 1,
-      "repos": 20280757,
+      "repos": 20360976,
       "rank": 1
     },
     {
       "language": "Python",
       "octoverseRank": 2,
-      "repos": 36867522,
+      "repos": 37017974,
       "rank": 2
     },
     {
       "language": "JavaScript",
       "octoverseRank": 3,
-      "repos": 49428784,
+      "repos": 49525364,
       "rank": 3
     },
     {
       "language": "Java",
       "octoverseRank": 4,
-      "repos": 22177941,
+      "repos": 22199644,
       "rank": 4
     },
     {
       "language": "C#",
       "octoverseRank": 5,
-      "repos": 7929490,
+      "repos": 7941158,
       "rank": 5
     },
     {
       "language": "HTML",
       "octoverseRank": 0,
-      "repos": 51494987,
+      "repos": 51667006,
       "rank": 6
     },
     {
       "language": "CSS",
       "octoverseRank": 0,
-      "repos": 11630087,
+      "repos": 11641494,
       "rank": 7
     },
     {
       "language": "Jupyter Notebook",
       "octoverseRank": 0,
-      "repos": 11575433,
+      "repos": 11594983,
       "rank": 8
     },
     {
       "language": "C++",
       "octoverseRank": 0,
-      "repos": 7402018,
+      "repos": 7415362,
       "rank": 9
     },
     {
       "language": "PHP",
       "octoverseRank": 0,
-      "repos": 6547064,
+      "repos": 6556572,
       "rank": 10
     },
     {
       "language": "C",
       "octoverseRank": 0,
-      "repos": 4513864,
+      "repos": 4523139,
       "rank": 11
     },
     {
       "language": "Shell",
       "octoverseRank": 0,
-      "repos": 3445334,
+      "repos": 3450813,
       "rank": 12
     },
     {
       "language": "Ruby",
       "octoverseRank": 0,
-      "repos": 2974960,
+      "repos": 2975194,
       "rank": 13
     },
     {
       "language": "Go",
       "octoverseRank": 0,
-      "repos": 2642627,
+      "repos": 2647633,
       "rank": 14
     },
     {
       "language": "Kotlin",
       "octoverseRank": 0,
-      "repos": 2543505,
+      "repos": 2554461,
       "rank": 15
     },
     {
       "language": "Dart",
       "octoverseRank": 0,
-      "repos": 2238195,
+      "repos": 2243122,
       "rank": 16
     },
     {
       "language": "Swift",
       "octoverseRank": 0,
-      "repos": 1786779,
+      "repos": 1791492,
       "rank": 17
     },
     {
       "language": "Vue",
       "octoverseRank": 0,
-      "repos": 1778019,
+      "repos": 1778703,
       "rank": 18
     },
     {
       "language": "Rust",
       "octoverseRank": 0,
-      "repos": 1540202,
+      "repos": 1550393,
       "rank": 19
     },
     {
       "language": "R",
       "octoverseRank": 0,
-      "repos": 1162086,
+      "repos": 1163695,
       "rank": 20
     },
     {
       "language": "Lua",
       "octoverseRank": 0,
-      "repos": 793489,
+      "repos": 795971,
       "rank": 21
     },
     {
       "language": "Objective-C",
       "octoverseRank": 0,
-      "repos": 544247,
+      "repos": 544385,
       "rank": 22
     },
     {
       "language": "MATLAB",
       "octoverseRank": 0,
-      "repos": 511275,
+      "repos": 511791,
       "rank": 23
     },
     {
       "language": "PowerShell",
       "octoverseRank": 0,
-      "repos": 405744,
+      "repos": 407232,
       "rank": 24
     },
     {
       "language": "Solidity",
       "octoverseRank": 0,
-      "repos": 303062,
+      "repos": 303316,
       "rank": 25
     },
     {
       "language": "Scala",
       "octoverseRank": 0,
-      "repos": 261592,
+      "repos": 261747,
       "rank": 26
     },
     {
       "language": "Assembly",
       "octoverseRank": 0,
-      "repos": 221835,
+      "repos": 222214,
       "rank": 27
     },
     {
       "language": "Perl",
       "octoverseRank": 0,
-      "repos": 189457,
+      "repos": 189546,
       "rank": 28
     },
     {
       "language": "Svelte",
       "octoverseRank": 0,
-      "repos": 172430,
+      "repos": 172541,
       "rank": 29
     },
     {
       "language": "Haskell",
       "octoverseRank": 0,
-      "repos": 165766,
+      "repos": 165911,
       "rank": 30
     },
     {
       "language": "Elixir",
       "octoverseRank": 0,
-      "repos": 134304,
+      "repos": 134459,
       "rank": 31
     },
     {
       "language": "Visual Basic .NET",
       "octoverseRank": 0,
-      "repos": 114382,
+      "repos": 114434,
       "rank": 32
     },
     {
       "language": "Groovy",
       "octoverseRank": 0,
-      "repos": 112026,
+      "repos": 112050,
       "rank": 33
     },
     {
       "language": "Clojure",
       "octoverseRank": 0,
-      "repos": 98042,
+      "repos": 98110,
       "rank": 34
     },
     {
       "language": "Julia",
       "octoverseRank": 0,
-      "repos": 96706,
+      "repos": 96859,
       "rank": 35
     },
     {
       "language": "Emacs Lisp",
       "octoverseRank": 0,
-      "repos": 77876,
+      "repos": 77893,
       "rank": 36
     },
     {
       "language": "Fortran",
       "octoverseRank": 0,
-      "repos": 47031,
+      "repos": 47070,
       "rank": 37
     },
     {
       "language": "OCaml",
       "octoverseRank": 0,
-      "repos": 44376,
+      "repos": 44440,
       "rank": 38
     },
     {
       "language": "Zig",
       "octoverseRank": 0,
-      "repos": 41830,
+      "repos": 42071,
       "rank": 39
     },
     {
       "language": "F#",
       "octoverseRank": 0,
-      "repos": 35698,
+      "repos": 35764,
       "rank": 40
     },
     {
       "language": "Erlang",
       "octoverseRank": 0,
-      "repos": 34500,
+      "repos": 34519,
       "rank": 41
     },
     {
       "language": "Nim",
       "octoverseRank": 0,
-      "repos": 14372,
+      "repos": 14391,
       "rank": 42
     },
     {
       "language": "Crystal",
       "octoverseRank": 0,
-      "repos": 10731,
+      "repos": 10741,
       "rank": 43
     }
   ]
