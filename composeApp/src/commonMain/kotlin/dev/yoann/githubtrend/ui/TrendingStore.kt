@@ -438,6 +438,9 @@ class TrendingStore(
         scope.launch {
             runCatching { gateway.clearCache(table) }
             refreshStats()
+            if (table == CacheTable.REPOSITORY_DETAILS) {
+                state = state.copy(facts = emptyMap(), contributorTotals = emptyMap())
+            }
             if (table == CacheTable.TRENDING || table == CacheTable.COLORS) {
                 paintFromCache()
                 refresh(force = true)
