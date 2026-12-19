@@ -3,7 +3,7 @@
 ## Shape
 
 - `core/gh-trend-core` — Rust core, UniFFI 0.33. Everything that touches SQLite,
-  HTTP, the keyring and the log lives here. Kotlin never opens a file.
+  HTTP, the token vault and the log lives here. Kotlin never opens a file.
 - `composeApp` — Compose Multiplatform UI (desktop + Android share `commonMain`).
   `composeApp/src/commonMain/kotlin/dev/yoann/githubtrend/core/gh_trend_core.kt`
   is generated; never edit it by hand.

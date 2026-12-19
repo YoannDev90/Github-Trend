@@ -41,7 +41,7 @@ data class TrendingUiState(
     val isLoading: Boolean = false,
     val source: DataSource? = null,
     val error: String? = null,
-    /** Repositories the user hid, oldest first. */
+    /** Repositories the user hid, alphabetically. */
     val dismissed: List<String> = emptyList(),
     val prefs: Preferences = Preferences(
         theme = "system",
