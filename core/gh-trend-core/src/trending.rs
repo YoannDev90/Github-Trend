@@ -283,30 +283,25 @@ fn fetch(
     match fetched {
         Ok(body) => {
             let repos = parse_trending(&body, config)?;
-            // An empty answer is often a hiccup upstream, and it used to be
-            // kept for the full three hours: the filter looked broken until
-            // the entry expired. Caching it with no lifetime means the next
-            // load asks again.
-            let ttl_hours = if repos.is_empty() {
+            // An empty answer is often a hiccup upstream. It must not replace a
+            // good row: the stale fallback is what keeps the feed usable then.
+            if repos.is_empty() {
                 tracing::warn!(
                     key,
                     body_bytes = body.len(),
-                    "the trending feed came back empty"
+                    "the trending feed came back empty, keeping the previous cache"
                 );
-                0
             } else {
                 tracing::info!(key, count = repos.len(), "trending fetched from network");
-                config.trending.trending_cache_ttl_hours
-            };
-
-            if let Err(err) = db.put_trending(
-                &key,
-                since.unwrap_or_default(),
-                language,
-                &body,
-                ttl_hours,
-            ) {
-                tracing::warn!(key, %err, "failed to persist trending cache");
+                if let Err(err) = db.put_trending(
+                    &key,
+                    since.unwrap_or_default(),
+                    language,
+                    &body,
+                    config.trending.trending_cache_ttl_hours,
+                ) {
+                    tracing::warn!(key, %err, "failed to persist trending cache");
+                }
             }
 
             Ok(TrendingResult {
@@ -507,6 +502,55 @@ mod tests {
         assert_eq!(result.source, DataSource::Cache);
         assert_eq!(result.repos.len(), 1);
         assert_eq!(result.repos[0].stars_gained, 5);
+    }
+
+    #[test]
+    fn an_empty_feed_keeps_the_previous_cache() {
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicBool, Ordering};
+
+        const GOOD: &str =
+            r#"[{"name":"a/b","stars":"10","forks":"2","increased":"5 stars today"}]"#;
+        let empty = Arc::new(AtomicBool::new(false));
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let flag = Arc::clone(&empty);
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut stream) = stream else { continue };
+                let mut buffer = [0u8; 2048];
+                let _ = stream.read(&mut buffer);
+                let body = if flag.load(Ordering::SeqCst) { "[]" } else { GOOD };
+                let response = format!(
+                    "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                );
+                let _ = stream.write_all(response.as_bytes());
+            }
+        });
+
+        let dir = tempfile::tempdir().unwrap();
+        let db = Db::open(&dir.path().join("db.sqlite")).unwrap();
+        let mut config = Config::default();
+        config.github.trending_url = format!("http://127.0.0.1:{port}/trending");
+        config.trending.max_retries = 0;
+        let http = Http::new(&config).unwrap();
+
+        let first = fetch(&db, &http, &config, Some("daily"), None, true).unwrap();
+        assert_eq!(first.repos.len(), 1, "the good feed was cached");
+
+        empty.store(true, Ordering::SeqCst);
+        let second = fetch(&db, &http, &config, Some("daily"), None, true).unwrap();
+        assert!(second.repos.is_empty(), "the empty answer is returned as-is");
+
+        let cached = db
+            .trending_json_allow_expired("trending-daily-all")
+            .unwrap()
+            .expect("the previous good cache row survived");
+        assert!(cached.contains("a/b"));
     }
 
     fn repo(full_name: &str) -> TrendingRepo {
