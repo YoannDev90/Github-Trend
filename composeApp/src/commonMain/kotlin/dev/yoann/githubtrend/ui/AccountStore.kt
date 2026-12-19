@@ -173,7 +173,7 @@ class AccountStore(
             confirmation = PendingConfirmation(repo, star)
             return
         }
-        val before = state
+        val previous = if (star) state.starred[slug] else state.watched[slug]
 
         state = if (star) {
             state.copy(
@@ -202,10 +202,29 @@ class AccountStore(
                     pending = state.pending - slug,
                 )
             } catch (error: Throwable) {
-                state = before.copy(
-                    pending = before.pending - slug,
-                    error = error.message,
-                )
+                // Revert this repository only: another toggle may have landed
+                // while this request was in flight.
+                state = if (star) {
+                    state.copy(
+                        starred = if (previous == null) {
+                            state.starred - slug
+                        } else {
+                            state.starred + (slug to previous)
+                        },
+                        pending = state.pending - slug,
+                        error = error.message,
+                    )
+                } else {
+                    state.copy(
+                        watched = if (previous == null) {
+                            state.watched - slug
+                        } else {
+                            state.watched + (slug to previous)
+                        },
+                        pending = state.pending - slug,
+                        error = error.message,
+                    )
+                }
             }
         }
     }
