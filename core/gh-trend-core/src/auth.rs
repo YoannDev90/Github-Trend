@@ -1,4 +1,4 @@
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde_json::Value;
@@ -68,8 +68,9 @@ pub fn begin(http: &Http, config: &Config) -> Result<DeviceCode, CoreError> {
 }
 
 /// Polls until the user approves, denies, cancels, or the code expires.
-/// Blocking: the Kotlin side runs it on IO, and the `cancel` flag stops it from
-/// another thread within one poll step.
+/// Blocking: the Kotlin side runs it on IO, and a generation bump stops it from
+/// another thread within one poll step. A generation, rather than a flag, keeps
+/// a new sign-in from reviving the poll of a cancelled one.
 pub fn await_authorization(
     http: &Http,
     config: &Config,
@@ -78,16 +79,15 @@ pub fn await_authorization(
     device_code: &str,
     interval_seconds: u64,
     expires_in_seconds: u64,
-    cancel: &AtomicBool,
+    generation: u64,
+    cancel: &AtomicU64,
 ) -> Result<AuthSession, CoreError> {
     let deadline = Instant::now() + Duration::from_secs(expires_in_seconds.clamp(30, 3600));
     let mut interval = Duration::from_secs(interval_seconds.clamp(1, 30));
 
     loop {
-        if cancel.load(Ordering::Relaxed) {
-            return Err(CoreError::Auth {
-                detail: "the sign-in was cancelled".to_string(),
-            });
+        if cancelled(generation, cancel) {
+            return Err(cancelled_error());
         }
         if Instant::now() >= deadline {
             return Err(CoreError::Auth {
@@ -95,7 +95,7 @@ pub fn await_authorization(
             });
         }
 
-        sleep_cancellable(interval, cancel)?;
+        sleep_cancellable(interval, generation, cancel)?;
 
         match poll_once(http, config, device_code)? {
             Poll::Pending => {}
@@ -105,10 +105,8 @@ pub fn await_authorization(
                 scopes,
                 expires_in,
             } => {
-                if cancel.load(Ordering::Relaxed) {
-                    return Err(CoreError::Auth {
-                        detail: "the sign-in was cancelled".to_string(),
-                    });
+                if cancelled(generation, cancel) {
+                    return Err(cancelled_error());
                 }
                 let profile = fetch_profile(http, config, &token)?;
                 let expires_at = expires_in.map(|secs| now() + secs).unwrap_or(0);
@@ -175,13 +173,25 @@ pub fn sign_out(db: &Db) -> Result<(), CoreError> {
     db.revoke_auth_token()
 }
 
-fn sleep_cancellable(duration: Duration, cancel: &AtomicBool) -> Result<(), CoreError> {
+fn cancelled(generation: u64, cancel: &AtomicU64) -> bool {
+    cancel.load(Ordering::Relaxed) != generation
+}
+
+fn cancelled_error() -> CoreError {
+    CoreError::Auth {
+        detail: "the sign-in was cancelled".to_string(),
+    }
+}
+
+fn sleep_cancellable(
+    duration: Duration,
+    generation: u64,
+    cancel: &AtomicU64,
+) -> Result<(), CoreError> {
     let mut slept = Duration::ZERO;
     while slept < duration {
-        if cancel.load(Ordering::Relaxed) {
-            return Err(CoreError::Auth {
-                detail: "the sign-in was cancelled".to_string(),
-            });
+        if cancelled(generation, cancel) {
+            return Err(cancelled_error());
         }
         let step = Duration::from_millis(200).min(duration - slept);
         std::thread::sleep(step);
@@ -444,9 +454,9 @@ mod tests {
 
     #[test]
     fn a_cancelled_sign_in_stops_sleeping_at_once() {
-        let cancel = AtomicBool::new(true);
+        let cancel = AtomicU64::new(2);
         let started = Instant::now();
-        assert!(sleep_cancellable(Duration::from_secs(5), &cancel).is_err());
+        assert!(sleep_cancellable(Duration::from_secs(5), 1, &cancel).is_err());
         assert!(started.elapsed() < Duration::from_secs(1));
     }
 }

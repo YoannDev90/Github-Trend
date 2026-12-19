@@ -1,5 +1,5 @@
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 
@@ -42,7 +42,7 @@ pub struct GhTrendCore {
     vault: Vault,
     info: CoreInfo,
     enrichment_limit: AtomicU32,
-    auth_cancelled: AtomicBool,
+    auth_generation: AtomicU64,
 }
 
 #[uniffi::export]
@@ -94,7 +94,7 @@ impl GhTrendCore {
             vault,
             info,
             enrichment_limit: AtomicU32::new(prefs.enrichment_limit),
-            auth_cancelled: AtomicBool::new(false),
+            auth_generation: AtomicU64::new(0),
         };
         core.apply(&prefs);
         Ok(Arc::new(core))
@@ -213,13 +213,13 @@ impl GhTrendCore {
 
     /// Starts a device-flow sign-in: show `user_code`, then call `auth_await`.
     pub fn auth_begin(&self) -> Result<DeviceCode, CoreError> {
-        self.auth_cancelled.store(false, Ordering::Relaxed);
+        self.auth_generation.fetch_add(1, Ordering::SeqCst);
         auth::begin(&self.http, &self.config())
     }
 
     /// Stops a running `auth_await`; safe to call from another thread.
     pub fn auth_cancel(&self) {
-        self.auth_cancelled.store(true, Ordering::Relaxed);
+        self.auth_generation.fetch_add(1, Ordering::SeqCst);
     }
 
     /// Blocks until the user approves the code in their browser.
@@ -237,7 +237,8 @@ impl GhTrendCore {
             &device_code,
             interval_seconds,
             expires_in_seconds,
-            &self.auth_cancelled,
+            self.auth_generation.load(Ordering::SeqCst),
+            &self.auth_generation,
         )
     }
 
