@@ -793,7 +793,7 @@ private fun Pill(label: String, content: Color, background: Color) {
     }
 }
 
-/** Coarse age, in the same spirit as the old client's "updated …". */
+/** Coarse age of the feed. */
 @Composable
 private fun updatedLabel(secondsAgo: ULong): String? {
     val seconds = secondsAgo.toLong()

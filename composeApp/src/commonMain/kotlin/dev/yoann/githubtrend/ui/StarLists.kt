@@ -58,8 +58,7 @@ import org.jetbrains.compose.resources.stringResource
  * Picks the star lists that hold one repository.
  *
  * GitHub only files *starred* repositories into lists. Rather than block the
- * checkboxes, saving stars the repository first, which is what the old client
- * did; the hint says so.
+ * checkboxes, saving stars the repository first; the hint says so.
  */
 @Composable
 fun StarListsDialog(

@@ -181,18 +181,18 @@ file the app downloads:
   list for 30 days in `popularity_cache`, and falls back to the cache when the
   file is unreachable. Regenerate it locally with `make languages`.
 
-## Data compatibility
+## Data folder
 
-The app reuses the data folder and SQLite schema of previous releases
-(`~/.local/share/Github_Trend` on Linux, `%LOCALAPPDATA%\Github_Trend` on Windows,
-`~/Library/Application Support/Github_Trend` on macOS). Existing cache entries are
-picked up, and schema migrations are additive only.
+The app keeps its database, token key and logs in
+`~/.local/share/Github_Trend` on Linux, `%LOCALAPPDATA%\Github_Trend` on Windows,
+and `~/Library/Application Support/Github_Trend` on macOS. The schema is created
+fresh for this app; there is no import or migration from older releases.
 
 ## Status
 
-Work in progress on `feat/rust-core-compose-multiplatform`. Desktop builds, loads
-the native core and passes its tests; the Android APK ships the core for
-arm64-v8a and x86_64; iOS is not wired yet.
+The app lives on `main`. Desktop builds, loads the native core and passes its
+tests; the Android APK ships the core for arm64-v8a and x86_64; iOS is not wired
+yet.
 
 ## Licence
 
