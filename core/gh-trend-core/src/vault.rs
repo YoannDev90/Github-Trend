@@ -23,20 +23,7 @@ pub struct Vault {
 impl Vault {
     pub fn open(data_dir: &Path) -> Result<Self, CoreError> {
         let path = data_dir.join(KEY_FILE_NAME);
-        let bytes = if path.exists() {
-            let bytes = std::fs::read(&path)?;
-            if bytes.len() != KEY_LEN {
-                return Err(CoreError::Crypto {
-                    detail: format!("{} does not hold a {KEY_LEN}-byte key", path.display()),
-                });
-            }
-            bytes
-        } else {
-            let key = Aes256Gcm::generate_key(&mut OsRng);
-            write_private(&path, key.as_slice())?;
-            key.to_vec()
-        };
-
+        let bytes = load_or_create_key(&path)?;
         Ok(Self {
             key: *Key::<Aes256Gcm>::from_slice(&bytes),
         })
@@ -81,7 +68,41 @@ impl Vault {
     }
 }
 
-fn write_private(path: &Path, bytes: &[u8]) -> Result<(), CoreError> {
+/// Reads the key, replacing a file that cannot be a key instead of refusing to
+/// start: a lost or corrupted key means the stored token is gone, not the app.
+fn load_or_create_key(path: &Path) -> Result<Vec<u8>, CoreError> {
+    if path.exists() {
+        let bytes = std::fs::read(path)?;
+        if bytes.len() == KEY_LEN {
+            return Ok(bytes);
+        }
+        tracing::warn!(
+            path = %path.display(),
+            bytes = bytes.len(),
+            "the token key is not a 32-byte key, replacing it; stored tokens will be signed out"
+        );
+        std::fs::remove_file(path)?;
+    }
+
+    let key = Aes256Gcm::generate_key(&mut OsRng).to_vec();
+    match write_private(path, &key) {
+        Ok(()) => Ok(key),
+        // Two instances started together: the other one wrote first.
+        Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => {
+            let existing = std::fs::read(path)?;
+            if existing.len() == KEY_LEN {
+                Ok(existing)
+            } else {
+                Err(CoreError::Crypto {
+                    detail: format!("{} is not a {KEY_LEN}-byte key", path.display()),
+                })
+            }
+        }
+        Err(err) => Err(err.into()),
+    }
+}
+
+fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let mut options = std::fs::OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
@@ -153,6 +174,19 @@ mod tests {
                 .mode();
             assert_eq!(mode & 0o777, 0o600);
         }
+    }
+
+    #[test]
+    fn a_corrupt_key_file_is_replaced_instead_of_blocking_startup() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(KEY_FILE_NAME);
+        std::fs::write(&path, "this is not a key").unwrap();
+
+        let vault = Vault::open(dir.path()).unwrap();
+        let sealed = vault.seal("token").unwrap();
+
+        assert_eq!(vault.reveal(&sealed).unwrap(), "token");
+        assert_eq!(std::fs::read(&path).unwrap().len(), KEY_LEN);
     }
 
     #[test]

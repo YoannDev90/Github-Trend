@@ -233,8 +233,19 @@ impl GhTrendCore {
     }
 
     /// The stored account, read from the database without any network call.
+    /// A token the vault cannot open (the key was replaced) signs the user out
+    /// instead of leaving a session whose actions all fail.
     pub fn auth_session(&self) -> Option<AuthSession> {
-        auth::session(&self.db).ok().flatten()
+        let session = auth::session(&self.db).ok().flatten()?;
+        if auth::token(&self.db, &self.vault).is_err() {
+            tracing::warn!(
+                login = %session.login,
+                "the stored token cannot be decrypted, signing out"
+            );
+            let _ = auth::sign_out(&self.db);
+            return None;
+        }
+        Some(session)
     }
 
     pub fn auth_sign_out(&self) -> Result<(), CoreError> {

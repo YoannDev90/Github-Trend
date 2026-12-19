@@ -125,21 +125,36 @@ pub fn await_authorization(
     }
 }
 
-/// The stored session, without any network call.
+/// The stored session, without any network call. An expired token is revoked
+/// and reported as signed out, so the UI never offers actions that cannot work.
 pub fn session(db: &Db) -> Result<Option<AuthSession>, CoreError> {
-    Ok(db.auth_token()?.map(|stored| AuthSession {
+    let Some(stored) = db.auth_token()? else {
+        return Ok(None);
+    };
+    let expires_at: u64 = stored.expires_at.parse().unwrap_or(0);
+    if expires_at != 0 && expires_at <= now() {
+        tracing::info!(login = %stored.login, "the stored token expired, signing out");
+        db.revoke_auth_token()?;
+        return Ok(None);
+    }
+
+    Ok(Some(AuthSession {
         login: stored.login,
         name: stored.name,
         email: stored.email,
         avatar_url: stored.avatar_url,
         scopes: stored.scopes,
-        expires_at_epoch_seconds: stored.expires_at.parse().unwrap_or(0),
+        expires_at_epoch_seconds: expires_at,
     }))
 }
 
 /// The plain-text token, or `NotSignedIn`.
 pub fn token(db: &Db, vault: &Vault) -> Result<String, CoreError> {
     let stored = db.auth_token()?.ok_or(CoreError::NotSignedIn)?;
+    let expires_at: u64 = stored.expires_at.parse().unwrap_or(0);
+    if expires_at != 0 && expires_at <= now() {
+        return Err(CoreError::NotSignedIn);
+    }
     vault.reveal(&stored.encrypted_token)
 }
 
@@ -368,5 +383,34 @@ mod tests {
         sign_out(&db).unwrap();
         assert!(session(&db).unwrap().is_none());
         assert!(matches!(token(&db, &vault), Err(CoreError::NotSignedIn)));
+    }
+
+    #[test]
+    fn an_expired_token_is_signed_out() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Db::open(&dir.path().join("test.db")).unwrap();
+        let vault = Vault::open(dir.path()).unwrap();
+        let sealed = vault.seal("gho_secret").unwrap();
+
+        db.put_auth_token(42, "octocat", None, None, None, &sealed, &[], "1")
+            .unwrap();
+
+        assert!(session(&db).unwrap().is_none());
+        assert!(matches!(token(&db, &vault), Err(CoreError::NotSignedIn)));
+    }
+
+    #[test]
+    fn a_future_expiry_keeps_the_session() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Db::open(&dir.path().join("test.db")).unwrap();
+        let vault = Vault::open(dir.path()).unwrap();
+        let sealed = vault.seal("gho_secret").unwrap();
+        let expires = (now() + 3_600).to_string();
+
+        db.put_auth_token(42, "octocat", None, None, None, &sealed, &[], &expires)
+            .unwrap();
+
+        assert!(session(&db).unwrap().is_some());
+        assert_eq!(token(&db, &vault).unwrap(), "gho_secret");
     }
 }
