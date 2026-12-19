@@ -381,14 +381,6 @@ class TrendingStore(
 
     // ── Preferences ────────────────────────────────────────────────────────
 
-    fun loadPreferences() {
-        scope.launch {
-            runCatching { gateway.preferences() }.onSuccess { prefs ->
-                state = state.copy(prefs = prefs)
-            }
-        }
-    }
-
     /**
      * Saves on a short delay: a burst of toggles used to fire one write each,
      * and the answers could land out of order and put an older copy back.
