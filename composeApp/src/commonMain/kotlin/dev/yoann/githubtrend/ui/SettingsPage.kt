@@ -628,8 +628,8 @@ private fun AboutBody(info: CoreInfo?, appVersion: String) {
     }
 }
 
-/// Keeps the stored value selectable even when it is not one of the presets,
-/// so a value written by an older build still shows where it stands.
+/// Keeps a valid imported value visible even when it is not one of the presets,
+/// instead of showing no selection at all.
 private fun <T> withCurrent(presets: List<T>, current: T): List<T> = (presets + current).distinct()
 
 @Composable

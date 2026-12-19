@@ -36,8 +36,8 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * The repositories the user hid, one row each.
  *
- * Restoring one puts it back in the feed straight away; the list closes when it
- * is empty so the dialog never lingers over nothing.
+ * Restoring one puts it back in the feed straight away; restoring the last one
+ * leaves the dialog on its empty state until the reader closes it.
  */
 @Composable
 fun HiddenReposDialog(
