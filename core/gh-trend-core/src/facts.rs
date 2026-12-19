@@ -113,6 +113,14 @@ fn is_slug_char(c: char) -> bool {
     c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.')
 }
 
+fn split_slug(slug: &str) -> Option<(&str, &str)> {
+    let (owner, name) = slug.split_once('/')?;
+    let valid = |part: &str| {
+        !part.is_empty() && part.chars().all(is_slug_char)
+    };
+    (valid(owner) && valid(name)).then_some((owner, name))
+}
+
 /// Reads a batch answer. Aliases the API rejected (a renamed repository, a
 /// deleted one) come back as `null` and are simply absent from the result.
 pub fn parse_batch(payload: &Value, now: u64) -> Vec<RepoFacts> {
@@ -397,12 +405,9 @@ pub fn fetch_contributor_total(
     slug: &str,
     token: Option<&str>,
 ) -> Result<u64, CoreError> {
-    let (owner, name) = slug
-        .split_once('/')
-        .filter(|(owner, name)| !owner.is_empty() && !name.is_empty())
-        .ok_or_else(|| CoreError::Parse {
-            detail: format!("not an owner/name slug: {slug}"),
-        })?;
+    let (owner, name) = split_slug(slug).ok_or_else(|| CoreError::Parse {
+        detail: format!("not an owner/name slug: {slug}"),
+    })?;
     let base = config.github.api_base_url.trim_end_matches('/');
     let (body, link) = http.get_json_with_link(
         &format!("{base}/repos/{owner}/{name}/contributors"),
@@ -416,7 +421,7 @@ fn normalise(slugs: &[String]) -> Vec<String> {
     let mut wanted: Vec<String> = Vec::new();
     for slug in slugs {
         let slug = slug.trim();
-        if slug.is_empty() || !slug.contains('/') || wanted.iter().any(|seen| seen == slug) {
+        if split_slug(slug).is_none() || wanted.iter().any(|seen| seen == slug) {
             continue;
         }
         wanted.push(slug.to_string());
@@ -518,7 +523,9 @@ fn fetch_rest(
             );
             break;
         }
-        let (owner, name) = slug.split_once('/').unwrap_or((slug.as_str(), ""));
+        let Some((owner, name)) = split_slug(slug) else {
+            continue;
+        };
         let repo = match http.get_json(&format!("{base}/repos/{owner}/{name}"), None) {
             Ok(payload) => payload,
             Err(err) => {
@@ -677,6 +684,14 @@ mod tests {
         assert!(query.contains("r0: repository(owner: \"obra\", name: \"superpowers\")"));
         assert!(query.contains("r1: repository(owner: \"janhq\", name: \"jan\")"));
         assert!(query.contains("languages(first: 12"));
+    }
+
+    #[test]
+    fn rest_slugs_reject_path_characters() {
+        assert!(split_slug("rust-lang/rust").is_some());
+        assert!(split_slug("a/b?x=1").is_none());
+        assert!(split_slug("../etc/passwd").is_none());
+        assert!(split_slug("owner/").is_none());
     }
 
     #[test]
