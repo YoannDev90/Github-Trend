@@ -104,6 +104,9 @@ class CoreGateway(dataDir: String = appDataDirectory()) : AutoCloseable {
 
     suspend fun authBegin(): DeviceCode = withContext(ioDispatcher) { core.authBegin() }
 
+    /** Stops a running [authAwait] from the UI thread, without waiting for it. */
+    fun authCancel() = core.authCancel()
+
     /** Blocks until the user approves the code, so it must run off the UI thread. */
     suspend fun authAwait(deviceCode: String, intervalSeconds: Long, expiresInSeconds: Long): AuthSession =
         withContext(ioDispatcher) {

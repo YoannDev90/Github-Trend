@@ -1,3 +1,4 @@
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde_json::Value;
@@ -66,8 +67,9 @@ pub fn begin(http: &Http, config: &Config) -> Result<DeviceCode, CoreError> {
     Ok(code)
 }
 
-/// Polls until the user approves, denies, or the code expires. Blocking: the
-/// Kotlin side runs it on IO and cancels by dropping the call.
+/// Polls until the user approves, denies, cancels, or the code expires.
+/// Blocking: the Kotlin side runs it on IO, and the `cancel` flag stops it from
+/// another thread within one poll step.
 pub fn await_authorization(
     http: &Http,
     config: &Config,
@@ -76,18 +78,24 @@ pub fn await_authorization(
     device_code: &str,
     interval_seconds: u64,
     expires_in_seconds: u64,
+    cancel: &AtomicBool,
 ) -> Result<AuthSession, CoreError> {
     let deadline = Instant::now() + Duration::from_secs(expires_in_seconds.clamp(30, 3600));
     let mut interval = Duration::from_secs(interval_seconds.clamp(1, 30));
 
     loop {
+        if cancel.load(Ordering::Relaxed) {
+            return Err(CoreError::Auth {
+                detail: "the sign-in was cancelled".to_string(),
+            });
+        }
         if Instant::now() >= deadline {
             return Err(CoreError::Auth {
                 detail: "the code expired before it was approved".to_string(),
             });
         }
 
-        std::thread::sleep(interval);
+        sleep_cancellable(interval, cancel)?;
 
         match poll_once(http, config, device_code)? {
             Poll::Pending => {}
@@ -97,6 +105,11 @@ pub fn await_authorization(
                 scopes,
                 expires_in,
             } => {
+                if cancel.load(Ordering::Relaxed) {
+                    return Err(CoreError::Auth {
+                        detail: "the sign-in was cancelled".to_string(),
+                    });
+                }
                 let profile = fetch_profile(http, config, &token)?;
                 let expires_at = expires_in.map(|secs| now() + secs).unwrap_or(0);
                 let sealed = vault.seal(&token)?;
@@ -160,6 +173,21 @@ pub fn token(db: &Db, vault: &Vault) -> Result<String, CoreError> {
 
 pub fn sign_out(db: &Db) -> Result<(), CoreError> {
     db.revoke_auth_token()
+}
+
+fn sleep_cancellable(duration: Duration, cancel: &AtomicBool) -> Result<(), CoreError> {
+    let mut slept = Duration::ZERO;
+    while slept < duration {
+        if cancel.load(Ordering::Relaxed) {
+            return Err(CoreError::Auth {
+                detail: "the sign-in was cancelled".to_string(),
+            });
+        }
+        let step = Duration::from_millis(200).min(duration - slept);
+        std::thread::sleep(step);
+        slept += step;
+    }
+    Ok(())
 }
 
 fn poll_once(http: &Http, config: &Config, device_code: &str) -> Result<Poll, CoreError> {
@@ -412,5 +440,13 @@ mod tests {
 
         assert!(session(&db).unwrap().is_some());
         assert_eq!(token(&db, &vault).unwrap(), "gho_secret");
+    }
+
+    #[test]
+    fn a_cancelled_sign_in_stops_sleeping_at_once() {
+        let cancel = AtomicBool::new(true);
+        let started = Instant::now();
+        assert!(sleep_cancellable(Duration::from_secs(5), &cancel).is_err());
+        assert!(started.elapsed() < Duration::from_secs(1));
     }
 }

@@ -739,6 +739,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_auth_begin(
     ): Int
+    external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_auth_cancel(
+    ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_auth_session(
     ): Int
     external fun uniffi_gh_trend_core_checksum_method_ghtrendcore_auth_sign_out(
@@ -842,6 +844,8 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_auth_begin(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_gh_trend_core_fn_method_ghtrendcore_auth_cancel(`ptr`: Long,uniffi_out_err: Pointer, 
+    ): Unit
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_auth_session(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_gh_trend_core_fn_method_ghtrendcore_auth_sign_out(`ptr`: Long,uniffi_out_err: Pointer, 
@@ -1036,6 +1040,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_auth_begin() and 0xFFFF) != 48895) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_auth_cancel() and 0xFFFF) != 4273) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_auth_session() and 0xFFFF) != 43726) {
@@ -1618,6 +1625,11 @@ public interface GhTrendCoreInterface {
     fun `authBegin`(): DeviceCode
     
     /**
+     * Stops a running `auth_await`; safe to call from another thread.
+     */
+    fun `authCancel`()
+    
+    /**
      * The stored account, read from the database without any network call.
      * A token the vault cannot open (the key was replaced) signs the user out
      * instead of leaving a session whose actions all fail.
@@ -1936,6 +1948,21 @@ open class GhTrendCore: Disposable, AutoCloseable, GhTrendCoreInterface
     }
     )
     }
+    
+
+    
+    /**
+     * Stops a running `auth_await`; safe to call from another thread.
+     */override fun `authCancel`()
+        = 
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_gh_trend_core_fn_method_ghtrendcore_auth_cancel(
+        it,
+        _status)
+}
+    }
+    
     
 
     

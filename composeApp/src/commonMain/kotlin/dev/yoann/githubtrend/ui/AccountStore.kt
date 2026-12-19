@@ -91,12 +91,14 @@ class AccountStore(
     }
 
     fun cancelSignIn() {
+        runCatching { gateway.authCancel() }
         signInJob?.cancel()
         signInJob = null
         state = state.copy(busy = false, deviceCode = null)
     }
 
     fun signOut() {
+        runCatching { gateway.authCancel() }
         signInJob?.cancel()
         signInJob = null
         confirmation = null
