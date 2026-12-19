@@ -1,5 +1,4 @@
--- GitHub-Trend SQLite schema (shared with the legacy Avalonia app; version 2)
--- New tables must be additive so an existing database keeps working.
+-- GitHub-Trend SQLite schema.
 CREATE TABLE IF NOT EXISTS trending_cache (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     cache_key TEXT NOT NULL UNIQUE,
@@ -45,12 +44,9 @@ CREATE TABLE IF NOT EXISTS popularity_cache (
 
 CREATE TABLE IF NOT EXISTS auth_tokens (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id TEXT NOT NULL,
-    github_account_id INTEGER NOT NULL,
+    github_account_id INTEGER NOT NULL UNIQUE,
     access_token_encrypted TEXT NOT NULL,
-    refresh_token_encrypted TEXT,
     expires_at TEXT NOT NULL,
-    refresh_token_expires_at TEXT,
     scope_list_json TEXT NOT NULL DEFAULT '[]',
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
@@ -58,14 +54,7 @@ CREATE TABLE IF NOT EXISTS auth_tokens (
     login TEXT,
     name TEXT,
     email TEXT,
-    avatar_url TEXT,
-    UNIQUE(user_id, github_account_id)
-);
-
-CREATE TABLE IF NOT EXISTS selected_languages (
-    id INTEGER PRIMARY KEY CHECK (id = 1),
-    languages_json TEXT NOT NULL DEFAULT '[]',
-    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    avatar_url TEXT
 );
 
 CREATE TABLE IF NOT EXISTS user_starred (
@@ -79,10 +68,6 @@ CREATE TABLE IF NOT EXISTS user_watched (
     slug TEXT NOT NULL UNIQUE,
     watched_at_utc TEXT NOT NULL DEFAULT (datetime('now'))
 );
-
--- Images are cached by Coil, not here: the old `image_cache` table was never
--- written to, so it is dropped to stop reporting a counter that stays at zero.
-DROP TABLE IF EXISTS image_cache;
 
 CREATE TABLE IF NOT EXISTS dismissed_repos (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

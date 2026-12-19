@@ -170,10 +170,10 @@ impl Db {
         let scopes_json = serde_json::to_string(scopes)?;
 
         conn.execute(
-            "INSERT INTO auth_tokens (user_id, github_account_id, access_token_encrypted,
+            "INSERT INTO auth_tokens (github_account_id, access_token_encrypted,
                 expires_at, scope_list_json, created_at, updated_at, login, name, email, avatar_url)
-             VALUES (?1, ?2, ?3, ?4, ?5, datetime('now'), datetime('now'), ?6, ?7, ?8, ?9)
-             ON CONFLICT(user_id, github_account_id) DO UPDATE SET
+             VALUES (?1, ?2, ?3, ?4, datetime('now'), datetime('now'), ?5, ?6, ?7, ?8)
+             ON CONFLICT(github_account_id) DO UPDATE SET
                 access_token_encrypted = excluded.access_token_encrypted,
                 expires_at = excluded.expires_at,
                 scope_list_json = excluded.scope_list_json,
@@ -184,7 +184,6 @@ impl Db {
                 email = excluded.email,
                 avatar_url = excluded.avatar_url",
             params![
-                account_id.to_string(),
                 account_id,
                 encrypted_token,
                 expires_at,
