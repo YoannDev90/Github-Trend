@@ -75,6 +75,8 @@ fun StarListsDialog(
     var lists by remember { mutableStateOf<List<StarList>>(emptyList()) }
     var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
     var loading by remember { mutableStateOf(true) }
+    var listsLoaded by remember { mutableStateOf(false) }
+    var membershipLoaded by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var newName by remember { mutableStateOf("") }
@@ -82,15 +84,23 @@ fun StarListsDialog(
 
     LaunchedEffect(repo.fullName) {
         loading = true
+        listsLoaded = false
+        membershipLoaded = false
         error = null
-        runCatching {
-            val fetched = loadLists()
-            val membership = runCatching { loadMembership() }.getOrDefault(emptyList())
-            fetched to membership
-        }.onSuccess { (fetched, membership) ->
-            lists = fetched
-            selected = membership.toSet()
-        }.onFailure { error = it.message }
+        var failure: Throwable? = null
+        runCatching { loadLists() }
+            .onSuccess {
+                lists = it
+                listsLoaded = true
+            }
+            .onFailure { failure = it }
+        runCatching { loadMembership() }
+            .onSuccess {
+                selected = it.toSet()
+                membershipLoaded = true
+            }
+            .onFailure { failure = failure ?: it }
+        error = failure?.message
         loading = false
     }
 
@@ -113,7 +123,8 @@ fun StarListsDialog(
     }
 
     fun commit() {
-        if (busy) return
+        // Saving a set built from a failed load would wipe the memberships.
+        if (busy || !listsLoaded || !membershipLoaded) return
         busy = true
         error = null
         scope.launch {
@@ -290,7 +301,10 @@ fun StarListsDialog(
                     TextButton(onClick = onClose) {
                         Text(stringResource(Res.string.cancel), style = MaterialTheme.typography.labelMedium)
                     }
-                    TextButton(onClick = ::commit, enabled = !busy && !loading) {
+                    TextButton(
+                        onClick = ::commit,
+                        enabled = !busy && !loading && listsLoaded && membershipLoaded,
+                    ) {
                         Text(
                             stringResource(Res.string.save),
                             style = MaterialTheme.typography.labelMedium,
