@@ -11,12 +11,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -35,7 +39,9 @@ import dev.yoann.githubtrend.data.CoreGateway
 import dev.yoann.githubtrend.resources.Res
 import dev.yoann.githubtrend.resources.boot_failed
 import dev.yoann.githubtrend.resources.error_title
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -63,15 +69,22 @@ fun App(startAt: StartScreen = StartScreen.Feed) {
         }
     }
 
-    val boot = remember { runCatching { CoreGateway() } }
-    val gateway = boot.getOrNull()
+    // Opening SQLite, reading the key and initialising logging are file I/O;
+    // doing that during composition blocks the first frame (and the main thread
+    // on Android).
+    val boot by produceState<Result<CoreGateway>?>(initialValue = null) {
+        value = withContext(Dispatchers.IO) { runCatching { CoreGateway() } }
+    }
+    val gateway = boot?.getOrNull()
     val scope = rememberCoroutineScope()
     val store = remember(gateway) { gateway?.let { TrendingStore(it, scope) } }
     val account = remember(gateway) { gateway?.let { AccountStore(it, scope) } }
 
     val prefs = store?.state?.prefs
     GithubTrendTheme(mode = prefs?.theme ?: "system", accent = prefs?.accent) {
-        if (gateway != null && store != null && account != null) {
+        if (boot == null) {
+            BootLoading()
+        } else if (gateway != null && store != null && account != null) {
             LaunchedEffect(store, account) {
                 store.start()
                 account.start()
@@ -93,8 +106,18 @@ fun App(startAt: StartScreen = StartScreen.Feed) {
                 TrendingScreen(store, account, startAt)
             }
         } else {
-            BootFailure(boot.exceptionOrNull())
+            BootFailure(boot?.exceptionOrNull())
         }
+    }
+}
+
+@Composable
+private fun BootLoading() {
+    Box(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+        contentAlignment = Alignment.Center,
+    ) {
+        CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
     }
 }
 
