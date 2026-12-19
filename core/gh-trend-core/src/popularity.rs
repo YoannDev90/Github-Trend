@@ -38,10 +38,13 @@ struct Entry {
 /// back to the cache, then to whatever the local caches measured.
 pub fn ranking(db: &Db, http: &Http, config: &Config, force: bool) -> Vec<LanguageRank> {
     if !force {
-        if let Ok(Some(json)) = db.popularity_json() {
-            if let Ok(ranks) = parse_ranks(&json) {
-                return ranks;
-            }
+        let cached = db
+            .popularity_json()
+            .ok()
+            .flatten()
+            .and_then(|json| parse_ranks(&json).ok());
+        if let Some(ranks) = cached {
+            return ranks;
         }
     }
 

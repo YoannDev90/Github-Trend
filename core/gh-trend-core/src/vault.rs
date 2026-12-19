@@ -144,12 +144,14 @@ fn to_hex(bytes: &[u8]) -> String {
 }
 
 fn from_hex(text: &str) -> Option<Vec<u8>> {
-    if text.len() % 2 != 0 {
+    if !text.len().is_multiple_of(2) {
         return None;
     }
 
     text.as_bytes()
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|pair| {
             let high = (pair[0] as char).to_digit(16)?;
             let low = (pair[1] as char).to_digit(16)?;
@@ -178,7 +180,6 @@ mod tests {
         let first = Vault::open(dir.path()).unwrap();
         let sealed = first.seal("token").unwrap();
 
-        drop(first);
         let second = Vault::open(dir.path()).unwrap();
         assert_eq!(second.reveal(&sealed).unwrap(), "token");
 

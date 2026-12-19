@@ -124,10 +124,11 @@ pub fn set_level(level: &str) {
     if std::env::var_os("GH_TREND_LOG").is_some() {
         return;
     }
-    if let Some(handle) = PROMOTE.get() {
-        if let Err(err) = handle.reload(filter_for(level)) {
-            tracing::warn!(error = %err, level, "cannot change the log level");
-        }
+    let Some(handle) = PROMOTE.get() else {
+        return;
+    };
+    if let Err(err) = handle.reload(filter_for(level)) {
+        tracing::warn!(error = %err, level, "cannot change the log level");
     }
 }
 

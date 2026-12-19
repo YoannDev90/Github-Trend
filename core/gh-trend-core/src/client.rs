@@ -442,7 +442,8 @@ impl GhTrendCore {
     pub fn contributor_total(&self, full_name: String, force: bool) -> Result<u64, CoreError> {
         let slug = full_name.trim().to_string();
         if !force {
-            if let Some(cached) = self.cached_contributors(&slug) {
+            let cached = self.cached_contributors(&slug);
+            if let Some(cached) = cached {
                 return Ok(cached);
             }
         }

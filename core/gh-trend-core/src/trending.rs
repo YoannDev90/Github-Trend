@@ -278,7 +278,7 @@ fn fetch(
         ttl_hours = config.trending.trending_cache_ttl_hours,
         "going to the network for the trending feed"
     );
-    let fetched = fetch_with_retry(&http, config, &query, &key);
+    let fetched = fetch_with_retry(http, config, &query, &key);
 
     match fetched {
         Ok(body) => {
@@ -312,16 +312,18 @@ fn fetch(
         Err(err) => {
             tracing::warn!(key, %err, "trending request failed, trying stale cache");
 
-            if let Ok(Some(stale)) = db.trending_json_allow_expired(&key) {
-                if let Ok(repos) = parse_trending(&stale, config) {
-                    if !repos.is_empty() {
-                        tracing::warn!(key, count = repos.len(), "serving stale trending cache");
-                        return Ok(TrendingResult {
-                            repos,
-                            source: DataSource::StaleCache,
-                        });
-                    }
-                }
+            let stale = db
+                .trending_json_allow_expired(&key)
+                .ok()
+                .flatten()
+                .and_then(|json| parse_trending(&json, config).ok())
+                .filter(|repos| !repos.is_empty());
+            if let Some(repos) = stale {
+                tracing::warn!(key, count = repos.len(), "serving stale trending cache");
+                return Ok(TrendingResult {
+                    repos,
+                    source: DataSource::StaleCache,
+                });
             }
 
             Err(err)
@@ -375,10 +377,13 @@ pub fn language_colors(
     force: bool,
 ) -> Result<Vec<LanguageColor>, CoreError> {
     if !force {
-        if let Ok(Some(json)) = db.colors_json() {
-            if let Ok(colors) = parse_colors(&json) {
-                return Ok(colors);
-            }
+        let cached = db
+            .colors_json()
+            .ok()
+            .flatten()
+            .and_then(|json| parse_colors(&json).ok());
+        if let Some(colors) = cached {
+            return Ok(colors);
         }
     }
 

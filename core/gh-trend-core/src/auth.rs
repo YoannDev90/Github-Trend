@@ -71,6 +71,7 @@ pub fn begin(http: &Http, config: &Config) -> Result<DeviceCode, CoreError> {
 /// Blocking: the Kotlin side runs it on IO, and a generation bump stops it from
 /// another thread within one poll step. A generation, rather than a flag, keeps
 /// a new sign-in from reviving the poll of a cancelled one.
+#[allow(clippy::too_many_arguments)]
 pub fn await_authorization(
     http: &Http,
     config: &Config,
