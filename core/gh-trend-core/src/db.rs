@@ -9,8 +9,9 @@ const SCHEMA: &str = include_str!("../schema.sql");
 
 /// Thin, synchronous wrapper around the SQLite cache.
 ///
-/// The schema matches the one earlier releases shipped, so pointing this at an
-/// existing `github-trend.db` keeps the user's cache and preferences.
+/// The database lives in the app's private data directory, which is tightened
+/// to owner-only permissions on Unix because it holds star lists and the
+/// encrypted token.
 pub struct Db {
     conn: Mutex<Connection>,
     path: PathBuf,
@@ -29,9 +30,11 @@ impl Db {
     pub fn open(path: &Path) -> Result<Self, CoreError> {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
+            restrict_permissions(parent, 0o700);
         }
 
         let conn = Connection::open(path)?;
+        restrict_permissions(path, 0o600);
         conn.busy_timeout(std::time::Duration::from_secs(5))?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
         conn.pragma_update(None, "synchronous", "NORMAL")?;
@@ -437,6 +440,19 @@ impl CacheTable {
     }
 }
 
+/// Best effort: a filesystem without Unix modes, or a read-only directory,
+/// must not stop the cache from opening.
+#[cfg(unix)]
+fn restrict_permissions(path: &Path, mode: u32) {
+    use std::os::unix::fs::PermissionsExt;
+    if let Err(err) = std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)) {
+        tracing::debug!(path = %path.display(), %err, "could not tighten permissions");
+    }
+}
+
+#[cfg(not(unix))]
+fn restrict_permissions(_path: &Path, _mode: u32) {}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -500,5 +516,18 @@ mod tests {
         drop(Db::open(&path).unwrap());
         let reopened = Db::open(&path).unwrap();
         assert_eq!(reopened.stats().unwrap().trending_entries, 0);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_database_file_is_owner_only() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("private.db");
+        let db = Db::open(&path).unwrap();
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600);
+        drop(db);
     }
 }
