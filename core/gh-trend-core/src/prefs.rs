@@ -194,7 +194,7 @@ pub fn import_json(db: &Db, json: &str) -> Result<Preferences, CoreError> {
     save(db, &preferences)
 }
 
-const KNOWN_KEYS: [&str; 19] = [
+const KNOWN_KEYS: [&str; 21] = [
     "theme",
     "accent",
     "autoRefresh",
@@ -205,6 +205,8 @@ const KNOWN_KEYS: [&str; 19] = [
     "density",
     "showAvatars",
     "showLanguageMix",
+    "showBanners",
+    "showTopics",
     "enrichmentLimit",
     "trendingCacheHours",
     "detailsCacheHours",
@@ -386,6 +388,13 @@ mod tests {
         assert_eq!(restored.theme, "light");
         assert_eq!(restored.auto_refresh_minutes, 45);
         assert_eq!(restored.density, "comfortable", "missing keys keep their defaults");
+    }
+
+    #[test]
+    fn show_topics_alone_is_a_known_key() {
+        let (_dir, db) = database();
+        let restored = import_json(&db, r#"{"showTopics":false}"#).unwrap();
+        assert!(!restored.show_topics);
     }
 
     #[test]
