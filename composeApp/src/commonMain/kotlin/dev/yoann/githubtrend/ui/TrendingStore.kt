@@ -163,6 +163,8 @@ class TrendingStore(
     private var loadJob: Job? = null
     private var prefsJob: Job? = null
     private var started = false
+    private val factsInFlight = mutableSetOf<String>()
+    private val contributorsInFlight = mutableSetOf<String>()
 
     fun start() {
         if (started) return
@@ -289,20 +291,27 @@ class TrendingStore(
         val missing = if (budget == 0) {
             emptyList()
         } else {
-            repos.map { it.fullName }.filter { it !in state.facts }.take(budget)
+            repos.map { it.fullName }
+                .filter { it !in state.facts && it !in factsInFlight }
+                .take(budget)
         }
+        factsInFlight += missing
 
         scope.launch {
-            if (missing.isNotEmpty()) {
-                runCatching { gateway.repoFacts(missing) }.onSuccess { fetched ->
-                    if (fetched.isNotEmpty()) {
-                        state = state.copy(facts = state.facts + fetched.associateBy { it.fullName })
+            try {
+                if (missing.isNotEmpty()) {
+                    runCatching { gateway.repoFacts(missing) }.onSuccess { fetched ->
+                        if (fetched.isNotEmpty()) {
+                            state = state.copy(facts = state.facts + fetched.associateBy { it.fullName })
+                        }
                     }
                 }
+                // Read even when nothing was asked for: the quota is what explains
+                // a feed whose rows came back bare.
+                runCatching { gateway.apiQuota() }.onSuccess { state = state.copy(quota = it) }
+            } finally {
+                factsInFlight -= missing
             }
-            // Read even when nothing was asked for: the quota is what explains
-            // a feed whose rows came back bare.
-            runCatching { gateway.apiQuota() }.onSuccess { state = state.copy(quota = it) }
         }
     }
 
@@ -316,14 +325,19 @@ class TrendingStore(
      * the REST endpoint, so the number arrives a moment after the sheet opens.
      */
     fun loadContributorTotal(slug: String) {
-        if (slug in state.contributorTotals) return
+        if (slug in state.contributorTotals || slug in contributorsInFlight) return
+        contributorsInFlight += slug
         scope.launch {
-            runCatching { gateway.contributorTotal(slug) }
-                .onSuccess { total ->
-                    if (total > 0) {
-                        state = state.copy(contributorTotals = state.contributorTotals + (slug to total))
+            try {
+                runCatching { gateway.contributorTotal(slug) }
+                    .onSuccess { total ->
+                        if (total > 0) {
+                            state = state.copy(contributorTotals = state.contributorTotals + (slug to total))
+                        }
                     }
-                }
+            } finally {
+                contributorsInFlight -= slug
+            }
         }
     }
 
@@ -447,7 +461,7 @@ class TrendingStore(
         scope.launch {
             val cached = runCatching { gateway.cachedTrending(snapshot.since.apiValue, snapshot.fetchLanguages) }
                 .getOrDefault(emptyList())
-            if (cached.isEmpty() || state.since != snapshot.since ||
+            if (cached.isEmpty() || state.repos.isNotEmpty() || state.since != snapshot.since ||
                 state.selectedLanguages != snapshot.selectedLanguages
             ) {
                 return@launch

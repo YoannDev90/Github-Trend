@@ -40,7 +40,7 @@ data class PendingConfirmation(val repo: TrendingRepo, val star: Boolean)
  * star/watch toggles.
  *
  * Mutations are optimistic: the button flips immediately, then GitHub's answer
- * either confirms it or reverts the whole account state.
+ * either confirms it or reverts that repository's state.
  */
 class AccountStore(
     private val gateway: CoreGateway,
@@ -48,6 +48,7 @@ class AccountStore(
 ) {
     var state by mutableStateOf(AccountUiState())
         private set
+    private val actionsInFlight = mutableSetOf<String>()
 
     /** Set when dropping a star or a watch needs an explicit yes. */
     var confirmation by mutableStateOf<PendingConfirmation?>(null)
@@ -108,18 +109,24 @@ class AccountStore(
      */
     fun seedActions(repos: List<TrendingRepo>) {
         if (!state.signedIn) return
-        val missing = repos.filter { it.fullName !in state.starred }
+        val missing = repos.map { it.fullName }
+            .filter { it !in state.starred && it !in actionsInFlight }
         if (missing.isEmpty()) return
+        actionsInFlight += missing
 
         scope.launch {
-            runCatching { gateway.repoActionStates(missing.map { it.fullName }) }
-                .onSuccess { rows ->
-                    if (rows.isEmpty()) return@onSuccess
-                    state = state.copy(
-                        starred = state.starred + rows.associate { it.fullName to it.state.starred },
-                        watched = state.watched + rows.associate { it.fullName to it.state.watching },
-                    )
-                }
+            try {
+                runCatching { gateway.repoActionStates(missing) }
+                    .onSuccess { rows ->
+                        if (rows.isEmpty()) return@onSuccess
+                        state = state.copy(
+                            starred = state.starred + rows.associate { it.fullName to it.state.starred },
+                            watched = state.watched + rows.associate { it.fullName to it.state.watching },
+                        )
+                    }
+            } finally {
+                actionsInFlight -= missing
+            }
         }
     }
 
