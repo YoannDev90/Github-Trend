@@ -289,8 +289,21 @@ fn fetch(
                 tracing::warn!(
                     key,
                     body_bytes = body.len(),
-                    "the trending feed came back empty, keeping the previous cache"
+                    "the trending feed came back empty, trying the previous cache"
                 );
+                let stale = db
+                    .trending_json_allow_expired(&key)
+                    .ok()
+                    .flatten()
+                    .and_then(|json| parse_trending(&json, config).ok())
+                    .filter(|repos| !repos.is_empty());
+                if let Some(repos) = stale {
+                    tracing::warn!(key, count = repos.len(), "serving stale trending cache");
+                    return Ok(TrendingResult {
+                        repos,
+                        source: DataSource::StaleCache,
+                    });
+                }
             } else {
                 tracing::info!(key, count = repos.len(), "trending fetched from network");
                 if let Err(err) = db.put_trending(
@@ -549,7 +562,8 @@ mod tests {
 
         empty.store(true, Ordering::SeqCst);
         let second = fetch(&db, &http, &config, Some("daily"), None, true).unwrap();
-        assert!(second.repos.is_empty(), "the empty answer is returned as-is");
+        assert_eq!(second.source, DataSource::StaleCache);
+        assert_eq!(second.repos.len(), 1, "the previous feed is served instead of nothing");
 
         let cached = db
             .trending_json_allow_expired("trending-daily-all")
