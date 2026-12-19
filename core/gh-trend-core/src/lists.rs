@@ -2,7 +2,7 @@ use serde_json::{json, Value};
 
 use crate::config::Config;
 use crate::error::CoreError;
-use crate::graphql::call;
+use crate::graphql::{call, call_once};
 use crate::http::Http;
 
 /// A GitHub star list, as the viewer sees it.
@@ -95,7 +95,7 @@ pub fn create_list(
             detail: "a star list needs a name".to_string(),
         });
     }
-    let payload = call(
+    let payload = call_once(
         http,
         config,
         token,
@@ -131,7 +131,7 @@ pub fn set_repo_lists(
             unique.push(id);
         }
     }
-    call(
+    call_once(
         http,
         config,
         token,

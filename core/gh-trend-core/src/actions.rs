@@ -3,7 +3,7 @@ use serde_json::{json, Value};
 use crate::config::Config;
 use crate::db::Db;
 use crate::error::CoreError;
-use crate::graphql::call;
+use crate::graphql::{call, call_once};
 use crate::http::Http;
 
 /// What GitHub says about the signed-in user for one repository.
@@ -152,7 +152,7 @@ pub fn set_star(
 
     if node.state.starred != starred {
         let query = if starred { ADD_STAR } else { REMOVE_STAR };
-        let payload = call(http, config, token, query, json!({ "id": node.id }))?;
+        let payload = call_once(http, config, token, query, json!({ "id": node.id }))?;
         state.starred = read_bool(
             &payload,
             if starred { "addStar" } else { "removeStar" },
@@ -181,7 +181,7 @@ pub fn set_watch(
 
     if node.state.watching != watching {
         let target = if watching { "SUBSCRIBED" } else { "UNSUBSCRIBED" };
-        let payload = call(
+        let payload = call_once(
             http,
             config,
             token,

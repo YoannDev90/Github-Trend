@@ -119,12 +119,12 @@ impl Http {
     }
 
     pub fn get_text(&self, url: &str, query: &[(&str, &str)]) -> Result<String, CoreError> {
-        let response = self.execute("GET", url, || self.client.get(url).query(query))?;
+        let response = self.execute("GET", url, true, || self.client.get(url).query(query))?;
         response.text().map_err(CoreError::network)
     }
 
     pub fn get_json(&self, url: &str, bearer: Option<&str>) -> Result<Value, CoreError> {
-        let response = self.execute("GET", url, || {
+        let response = self.execute("GET", url, true, || {
             let request = self.client.get(url).header(ACCEPT, GITHUB_JSON);
             with_bearer(request, bearer)
         })?;
@@ -139,7 +139,7 @@ impl Http {
         query: &[(&str, &str)],
         bearer: Option<&str>,
     ) -> Result<(Value, Option<String>), CoreError> {
-        let response = self.execute("GET", url, || {
+        let response = self.execute("GET", url, true, || {
             let request = self
                 .client
                 .get(url)
@@ -158,7 +158,29 @@ impl Http {
         body: &Value,
         bearer: Option<&str>,
     ) -> Result<Value, CoreError> {
-        let response = self.execute("POST", url, || {
+        self.post_json_with_retries(url, body, bearer, true)
+    }
+
+    /// A GraphQL mutation is not safe to resend after a lost response: the
+    /// first one may have been applied, and the retry would report "already
+    /// starred" as a failure.
+    pub fn post_json_once(
+        &self,
+        url: &str,
+        body: &Value,
+        bearer: Option<&str>,
+    ) -> Result<Value, CoreError> {
+        self.post_json_with_retries(url, body, bearer, false)
+    }
+
+    fn post_json_with_retries(
+        &self,
+        url: &str,
+        body: &Value,
+        bearer: Option<&str>,
+        retry: bool,
+    ) -> Result<Value, CoreError> {
+        let response = self.execute("POST", url, retry, || {
             let request = self
                 .client
                 .post(url)
@@ -169,9 +191,11 @@ impl Http {
         response.json().map_err(CoreError::parse)
     }
 
-    /// Form-encoded POST that answers JSON, as the OAuth endpoints do.
+    /// Form-encoded POST that answers JSON, as the OAuth endpoints do. Never
+    /// retried: a device-code exchange is single-use, so a lost answer would
+    /// turn a successful sign-in into an error.
     pub fn post_form(&self, url: &str, form: &[(&str, String)]) -> Result<Value, CoreError> {
-        let response = self.execute("POST", url, || {
+        let response = self.execute("POST", url, false, || {
             self.client
                 .post(url)
                 .header(ACCEPT, "application/json")
@@ -185,14 +209,17 @@ impl Http {
         &self,
         method: &str,
         url: &str,
+        retry: bool,
         mut build: impl FnMut() -> reqwest::blocking::RequestBuilder,
     ) -> Result<reqwest::blocking::Response, CoreError> {
         let policy = self.policy();
+        let max_retries = if retry { policy.max_retries } else { 0 };
         let redacted = redact(url);
         let started = Instant::now();
         let mut last_error: Option<CoreError> = None;
 
-        for attempt in 0..=policy.max_retries {
+        for attempt in 0..=max_retries {
+            let mut wait_hint: Option<Duration> = None;
             match build().timeout(policy.timeout).send() {
                 Ok(response) => {
                     let status = response.status();
@@ -218,6 +245,7 @@ impl Http {
 
                     let retriable = status.as_u16() == 429 || status.is_server_error();
                     let retry_after = header(&response, "retry-after");
+                    wait_hint = retry_after.as_deref().and_then(parse_retry_after);
                     let snippet: String = response
                         .text()
                         .unwrap_or_default()
@@ -264,7 +292,7 @@ impl Http {
                 }
             }
 
-            let backoff = backoff_for(policy, attempt);
+            let backoff = backoff_for(policy, attempt).max(wait_hint.unwrap_or_default());
             tracing::warn!(
                 target: "gh_trend_core::http",
                 method = method,
@@ -291,6 +319,13 @@ fn header(response: &reqwest::blocking::Response, name: &str) -> Option<String> 
 fn backoff_for(policy: NetworkPolicy, attempt: u32) -> Duration {
     let factor = 1u32 << attempt.min(6);
     (policy.base_backoff * factor).min(Duration::from_secs(30))
+}
+
+/// `Retry-After` is either seconds or an HTTP date. Only seconds are used, and
+/// they are capped so a bad header cannot freeze the UI for long.
+fn parse_retry_after(value: &str) -> Option<Duration> {
+    let seconds = value.trim().parse::<u64>().ok()?;
+    Some(Duration::from_secs(seconds.min(60)))
 }
 
 /// Drops the query string, which is where tokens and secrets travel.
@@ -357,5 +392,13 @@ mod tests {
         assert_eq!(backoff_for(policy, 1), Duration::from_millis(500));
         assert_eq!(backoff_for(policy, 2), Duration::from_millis(1000));
         assert_eq!(backoff_for(policy, 20), Duration::from_secs(16));
+    }
+
+    #[test]
+    fn retry_after_is_read_in_seconds_and_capped() {
+        assert_eq!(parse_retry_after("12"), Some(Duration::from_secs(12)));
+        assert_eq!(parse_retry_after(" 3 "), Some(Duration::from_secs(3)));
+        assert_eq!(parse_retry_after("3600"), Some(Duration::from_secs(60)));
+        assert_eq!(parse_retry_after("Wed, 21 Oct 2015 07:28:00 GMT"), None);
     }
 }
