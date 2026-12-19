@@ -1038,7 +1038,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_auth_begin() and 0xFFFF) != 48895) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_auth_session() and 0xFFFF) != 44490) {
+    if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_auth_session() and 0xFFFF) != 43726) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_gh_trend_core_checksum_method_ghtrendcore_auth_sign_out() and 0xFFFF) != 4861) {
@@ -1619,6 +1619,8 @@ public interface GhTrendCoreInterface {
     
     /**
      * The stored account, read from the database without any network call.
+     * A token the vault cannot open (the key was replaced) signs the user out
+     * instead of leaving a session whose actions all fail.
      */
     fun `authSession`(): AuthSession?
     
@@ -1939,6 +1941,8 @@ open class GhTrendCore: Disposable, AutoCloseable, GhTrendCoreInterface
     
     /**
      * The stored account, read from the database without any network call.
+     * A token the vault cannot open (the key was replaced) signs the user out
+     * instead of leaving a session whose actions all fail.
      */override fun `authSession`(): AuthSession? {
             return FfiConverterOptionalTypeAuthSession.lift(
     callWithHandle {
@@ -3397,6 +3401,12 @@ data class RepoFacts (
      * sheet pays one REST request the first time it is opened.
      */
     val `contributorsTotal`: kotlin.ULong?
+    , 
+    /**
+     * True for the signed-out REST path, which does not fetch the open pull
+     * count or the latest release. The UI shows those as unknown, not zero.
+     */
+    val `restSource`: kotlin.Boolean
     
 ){
     
@@ -3431,6 +3441,7 @@ public object FfiConverterTypeRepoFacts: FfiConverterRustBuffer<RepoFacts> {
             FfiConverterOptionalString.read(buf),
             FfiConverterOptionalULong.read(buf),
             FfiConverterOptionalULong.read(buf),
+            FfiConverterBoolean.read(buf),
         )
     }
 
@@ -3452,7 +3463,8 @@ public object FfiConverterTypeRepoFacts: FfiConverterRustBuffer<RepoFacts> {
             FfiConverterOptionalString.allocationSize(value.`homepage`) +
             FfiConverterOptionalString.allocationSize(value.`latestRelease`) +
             FfiConverterOptionalULong.allocationSize(value.`latestReleaseSecondsAgo`) +
-            FfiConverterOptionalULong.allocationSize(value.`contributorsTotal`)
+            FfiConverterOptionalULong.allocationSize(value.`contributorsTotal`) +
+            FfiConverterBoolean.allocationSize(value.`restSource`)
     )
 
     override fun write(value: RepoFacts, buf: ByteBuffer) {
@@ -3474,6 +3486,7 @@ public object FfiConverterTypeRepoFacts: FfiConverterRustBuffer<RepoFacts> {
             FfiConverterOptionalString.write(value.`latestRelease`, buf)
             FfiConverterOptionalULong.write(value.`latestReleaseSecondsAgo`, buf)
             FfiConverterOptionalULong.write(value.`contributorsTotal`, buf)
+            FfiConverterBoolean.write(value.`restSource`, buf)
     }
 }
 

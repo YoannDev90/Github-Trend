@@ -138,6 +138,7 @@ class TrendingUiStateTest {
         latestRelease = null,
         latestReleaseSecondsAgo = null,
         contributorsTotal = null,
+        restSource = false,
     )
 
     private fun repo(language: String, fullName: String): TrendingRepo {

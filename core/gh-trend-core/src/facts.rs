@@ -66,6 +66,10 @@ pub struct RepoFacts {
     /// sheet pays one REST request the first time it is opened.
     #[serde(default)]
     pub contributors_total: Option<u64>,
+    /// True for the signed-out REST path, which does not fetch the open pull
+    /// count or the latest release. The UI shows those as unknown, not zero.
+    #[serde(default)]
+    pub rest_source: bool,
 }
 
 /// The fields every alias asks for. Kept in one place so the query and the
@@ -168,6 +172,7 @@ fn from_graph_ql(node: &Value, now: u64) -> Option<RepoFacts> {
             .filter(|published| !published.is_empty())
             .map(|published| seconds_ago(published, now)),
         contributors_total: None,
+        rest_source: false,
     })
 }
 
@@ -245,6 +250,7 @@ pub fn parse_rest(repo: &Value, languages: Option<&Value>, now: u64) -> Option<R
         latest_release: None,
         latest_release_seconds_ago: None,
         contributors_total: None,
+        rest_source: true,
     })
 }
 
@@ -770,6 +776,7 @@ mod tests {
             latest_release: None,
             latest_release_seconds_ago: None,
             contributors_total: None,
+            rest_source: false,
         }];
         store(&db, &config, &facts);
 

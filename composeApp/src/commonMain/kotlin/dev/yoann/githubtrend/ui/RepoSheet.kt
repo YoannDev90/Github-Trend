@@ -379,22 +379,30 @@ private fun SheetActions(
 
 /** Label/value pairs shown as tiles; the order is the reading order. */
 @Composable
-private fun RepoFacts.tiles(contributors: Long?): List<Pair<String, String>> = listOf(
-    stringResource(Res.string.stars_label) to compactCount(stars.toLong()),
-    stringResource(Res.string.forks_label) to compactCount(forks.toLong()),
-    stringResource(Res.string.watchers_label) to compactCount(watchers.toLong()),
-    stringResource(Res.string.issues_label) to compactCount(openIssues.toLong()),
-    stringResource(Res.string.pulls_label) to compactLong(openPulls),
-    stringResource(Res.string.size_label) to bytesLabel(sizeKb),
-    stringResource(Res.string.created_label) to ageText(createdSecondsAgo),
-    stringResource(Res.string.push_label) to ageText(pushedSecondsAgo),
-    stringResource(Res.string.release_label) to (latestRelease ?: stringResource(Res.string.no_release)),
-).let { tiles ->
+private fun RepoFacts.tiles(contributors: Long?): List<Pair<String, String>> = buildList {
+    add(stringResource(Res.string.stars_label) to compactCount(stars.toLong()))
+    add(stringResource(Res.string.forks_label) to compactCount(forks.toLong()))
+    add(stringResource(Res.string.watchers_label) to compactCount(watchers.toLong()))
+    add(stringResource(Res.string.issues_label) to compactCount(openIssues.toLong()))
+    // The signed-out REST path does not carry these two: an absent tile and a
+    // dash are honest, a zero and "no release" are not.
+    if (!restSource) {
+        add(stringResource(Res.string.pulls_label) to compactLong(openPulls))
+    }
+    add(stringResource(Res.string.size_label) to bytesLabel(sizeKb))
+    add(stringResource(Res.string.created_label) to ageText(createdSecondsAgo))
+    add(stringResource(Res.string.push_label) to ageText(pushedSecondsAgo))
+    add(
+        stringResource(Res.string.release_label) to
+            if (restSource) "—" else (latestRelease ?: stringResource(Res.string.no_release))
+    )
     // Unknown until the REST answer arrives: better absent than wrong.
-    if (contributors == null) tiles else tiles + (stringResource(Res.string.contributors_label) to compactCount(contributors))
+    if (contributors != null) {
+        add(stringResource(Res.string.contributors_label) to compactCount(contributors))
+    }
 }
 
-/** Pull requests can legitimately be zero, and zero is a fact worth showing. */
+/** The core carries the pull count as an unsigned value. */
 private fun compactLong(value: ULong): String = compactCount(value.toLong())
 
 @Composable
