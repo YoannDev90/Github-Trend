@@ -16,6 +16,7 @@ import dev.yoann.githubtrend.core.Preferences
 import dev.yoann.githubtrend.core.RepoFacts
 import dev.yoann.githubtrend.core.TrendingRepo
 import dev.yoann.githubtrend.data.CoreGateway
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -166,12 +167,30 @@ class TrendingStore(
     fun start() {
         if (started) return
         started = true
-        loadPreferences()
-        loadColors()
-        loadCatalogue()
-        loadDismissed()
-        paintFromCache()
-        refresh(force = false)
+        // Read the stored preferences first so the first fetch already uses the
+        // remembered period and languages; loading them afterwards cancelled
+        // that fetch and issued a second one.
+        scope.launch {
+            val prefs = runCatching { gateway.preferences() }.getOrNull()
+            if (prefs != null) {
+                state = state.copy(prefs = prefs)
+                if (prefs.rememberPeriod) {
+                    val period = TimeRange.entries.firstOrNull { it.apiValue == prefs.lastPeriod }
+                    if (period != null && period != state.since) {
+                        state = state.copy(since = period)
+                    }
+                    val remembered = prefs.lastLanguages.toSet()
+                    if (remembered != state.selectedLanguages) {
+                        state = state.copy(selectedLanguages = remembered)
+                    }
+                }
+            }
+            loadColors()
+            loadCatalogue()
+            loadDismissed()
+            paintFromCache()
+            refresh(force = false)
+        }
     }
 
     fun refresh(force: Boolean = true) {
@@ -198,6 +217,8 @@ class TrendingStore(
                     error = null,
                 )
                 loadCatalogue(force = true)
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: CoreException) {
                 state = state.copy(
                     isLoading = false,
@@ -358,13 +379,6 @@ class TrendingStore(
         scope.launch {
             runCatching { gateway.preferences() }.onSuccess { prefs ->
                 state = state.copy(prefs = prefs)
-                if (!prefs.rememberPeriod) return@onSuccess
-
-                val period = TimeRange.entries.firstOrNull { it.apiValue == prefs.lastPeriod }
-                if (period != null && period != state.since) selectRange(period)
-
-                val remembered = prefs.lastLanguages.toSet()
-                if (remembered != state.selectedLanguages) applyLanguages(remembered)
             }
         }
     }
