@@ -99,6 +99,7 @@ class AccountStore(
     fun signOut() {
         signInJob?.cancel()
         signInJob = null
+        confirmation = null
         scope.launch {
             runCatching { gateway.authSignOut() }
             state = AccountUiState()
