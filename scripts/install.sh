@@ -152,8 +152,8 @@ fetch_json() {
 	fi
 }
 
-# The newest release carrying an APK is the newest build of this tree: the
-# earlier .NET releases never shipped one, so they are skipped.
+# The newest release carrying an APK is the newest build of this tree;
+# releases without one are skipped.
 resolve_tag() {
 	local url
 	url=$(fetch_json "$API/releases?per_page=30" |

@@ -73,8 +73,8 @@ jobs:
           cat > notes.md <<EOF
           GitHub Trend $VERSION — the Rust core and Compose Multiplatform rewrite.
 
-          Same data folder and SQLite schema as the 2.x releases, so the caches,
-          the starred list and the preferences carry over.
+          This release starts from a fresh data folder. Caches, the starred list
+          and preferences from earlier clients are not imported.
 
           ## Install
 
