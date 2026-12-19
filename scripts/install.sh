@@ -357,9 +357,6 @@ install_android() {
 	die "adb install failed"
 }
 
-: "${TAG:=$(resolve_tag)}"
-say "release: $TAG"
-
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
@@ -375,6 +372,8 @@ else
 say "no SHA256SUMS next to $LOCAL_FILE, skipping verification"
 fi
 else
+: "${TAG:=$(resolve_tag)}"
+say "release: $TAG"
 release=$(fetch_json "$API/releases/tags/$TAG") ||
 die "release $TAG not found in $REPO (or the API is unreachable)"
 case $PLATFORM in
