@@ -218,7 +218,7 @@ class TrendingStore(
                     isLoading = false,
                     error = null,
                 )
-                loadCatalogue(force = true)
+                loadCatalogue()
             } catch (error: CancellationException) {
                 throw error
             } catch (error: CoreException) {
@@ -475,8 +475,8 @@ class TrendingStore(
         }
     }
 
-    private fun loadCatalogue(force: Boolean = false) {
-        if (!force && state.languageStats.isNotEmpty()) return
+    private fun loadCatalogue() {
+        if (state.languageStats.isNotEmpty()) return
         scope.launch {
             runCatching { gateway.languageStats() }.onSuccess { stats ->
                 if (stats.isNotEmpty()) {
