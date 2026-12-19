@@ -74,6 +74,7 @@ fn load_or_create_key(path: &Path) -> Result<Vec<u8>, CoreError> {
     if path.exists() {
         let bytes = std::fs::read(path)?;
         if bytes.len() == KEY_LEN {
+            tighten_key_permissions(path)?;
             return Ok(bytes);
         }
         tracing::warn!(
@@ -100,6 +101,22 @@ fn load_or_create_key(path: &Path) -> Result<Vec<u8>, CoreError> {
         }
         Err(err) => Err(err.into()),
     }
+}
+
+/// A restored or copied key file may be world-readable; the key protects the
+/// token, so its permissions are enforced on every open.
+fn tighten_key_permissions(path: &Path) -> Result<(), CoreError> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mut permissions = std::fs::metadata(path)?.permissions();
+        if permissions.mode() & 0o777 != 0o600 {
+            permissions.set_mode(0o600);
+            std::fs::set_permissions(path, permissions)?;
+        }
+    }
+    let _ = path;
+    Ok(())
 }
 
 fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
@@ -174,6 +191,22 @@ mod tests {
                 .mode();
             assert_eq!(mode & 0o777, 0o600);
         }
+    }
+
+    #[test]
+    fn an_existing_key_file_is_tightened() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(KEY_FILE_NAME);
+        Vault::open(dir.path()).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+            Vault::open(dir.path()).unwrap();
+            let mode = std::fs::metadata(&path).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o600);
+        }
+        let _ = path;
     }
 
     #[test]
