@@ -123,7 +123,9 @@ fun TrendingScreen(store: TrendingStore, account: AccountStore, startAt: StartSc
     LaunchedEffect(accountState.signedIn, state.repos) {
         account.seedActions(state.repos)
     }
-    LaunchedEffect(state.repos) {
+    // The anonymous REST path enriches a few rows per call; each answer
+    // re-runs this effect so the rest of the feed follows.
+    LaunchedEffect(state.repos, state.facts.size) {
         store.loadFacts(state.repos)
     }
     DeviceCodeDialog(accountState, onCancel = account::cancelSignIn)
