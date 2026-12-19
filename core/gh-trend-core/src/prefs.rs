@@ -162,21 +162,33 @@ pub fn export_json(db: &Db) -> Result<String, CoreError> {
     serde_json::to_string_pretty(&document).map_err(CoreError::parse)
 }
 
-/// Reads either an exported document or a bare preferences object, then stores
-/// it. Values are validated like any other write, so a hand-edited file cannot
-/// put the UI in a state it cannot render.
+/// Reads a GitHub-Trend export, then stores it. Values are validated like any
+/// other write, so a hand-edited file cannot put the UI in a state it cannot
+/// render.
 pub fn import_json(db: &Db, json: &str) -> Result<Preferences, CoreError> {
     let value: Value = serde_json::from_str(json).map_err(CoreError::parse)?;
 
-    if let Some(app) = value.get("app").and_then(Value::as_str) {
-        if app != EXPORT_APP {
-            return Err(CoreError::parse(format!(
-                "this file was exported by \"{app}\", not by {EXPORT_APP}"
-            )));
-        }
+    let app = value
+        .get("app")
+        .and_then(Value::as_str)
+        .ok_or_else(|| CoreError::parse("this file is not a GitHub-Trend export"))?;
+    if app != EXPORT_APP {
+        return Err(CoreError::parse(format!(
+            "this file was exported by \"{app}\", not by {EXPORT_APP}"
+        )));
     }
 
-    let body = value.get("preferences").cloned().unwrap_or(value);
+    let format = value.get("format").and_then(Value::as_u64).unwrap_or(0);
+    if format != 1 {
+        return Err(CoreError::parse(format!(
+            "unsupported export format {format}"
+        )));
+    }
+
+    let body = value
+        .get("preferences")
+        .cloned()
+        .ok_or_else(|| CoreError::parse("the file holds no preferences object"))?;
     if !body.is_object() {
         return Err(CoreError::parse("the file holds no preferences object"));
     }
@@ -194,7 +206,7 @@ pub fn import_json(db: &Db, json: &str) -> Result<Preferences, CoreError> {
     save(db, &preferences)
 }
 
-const KNOWN_KEYS: [&str; 21] = [
+const KNOWN_KEYS: [&str; 20] = [
     "theme",
     "accent",
     "autoRefresh",
@@ -213,7 +225,6 @@ const KNOWN_KEYS: [&str; 21] = [
     "requestTimeoutSeconds",
     "maxRetries",
     "logLevel",
-    "showBanners",
     "confirmUnstar",
     "confirmUnwatch",
 ];
@@ -382,18 +393,17 @@ mod tests {
     }
 
     #[test]
-    fn a_bare_preferences_object_is_accepted() {
+    fn a_bare_preferences_object_is_refused() {
         let (_dir, db) = database();
-        let restored = import_json(&db, r#"{"theme":"light","autoRefreshMinutes":45}"#).unwrap();
-        assert_eq!(restored.theme, "light");
-        assert_eq!(restored.auto_refresh_minutes, 45);
-        assert_eq!(restored.density, "comfortable", "missing keys keep their defaults");
+        let err = import_json(&db, r#"{"theme":"light","autoRefreshMinutes":45}"#).unwrap_err();
+        assert!(err.to_string().contains("not a GitHub-Trend export"));
     }
 
     #[test]
     fn show_topics_alone_is_a_known_key() {
         let (_dir, db) = database();
-        let restored = import_json(&db, r#"{"showTopics":false}"#).unwrap();
+        let json = r#"{"app":"github-trend","format":1,"preferences":{"showTopics":false}}"#;
+        let restored = import_json(&db, json).unwrap();
         assert!(!restored.show_topics);
     }
 
@@ -404,7 +414,7 @@ mod tests {
         assert!(err.to_string().contains("something-else"));
 
         let err = import_json(&db, r#"{"name":"not a preference"}"#).unwrap_err();
-        assert!(err.to_string().contains("no preference"));
+        assert!(err.to_string().contains("not a GitHub-Trend export"));
 
         assert!(import_json(&db, "not json").is_err());
     }
