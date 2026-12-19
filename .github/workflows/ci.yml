@@ -1,10 +1,8 @@
 name: CI
 
-# `main` still ships the previous .NET release; this pipeline covers the rewrite
-# branch until it is merged.
 on:
   push:
-    branches: [ feat/rust-core-compose-multiplatform ]
+    branches: [ main ]
   pull_request:
   workflow_dispatch:
 
