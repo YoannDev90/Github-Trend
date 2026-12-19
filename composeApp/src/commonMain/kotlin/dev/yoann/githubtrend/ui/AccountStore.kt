@@ -8,6 +8,7 @@ import dev.yoann.githubtrend.core.DeviceCode
 import dev.yoann.githubtrend.core.StarList
 import dev.yoann.githubtrend.core.TrendingRepo
 import dev.yoann.githubtrend.data.CoreGateway
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -81,6 +82,8 @@ class AccountStore(
                     expiresInSeconds = code.expiresInSeconds.toLong(),
                 )
                 state = state.copy(session = session, deviceCode = null, busy = false)
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: Throwable) {
                 state = state.copy(busy = false, deviceCode = null, error = error.message)
             }
