@@ -206,7 +206,7 @@ impl Db {
         let conn = self.lock();
         let row = conn
             .query_row(
-                "SELECT github_account_id, login, name, email, avatar_url,
+                "SELECT login, name, email, avatar_url,
                         scope_list_json, access_token_encrypted, expires_at
                  FROM auth_tokens
                  WHERE revoked_at IS NULL
@@ -215,22 +215,20 @@ impl Db {
                 [],
                 |row| {
                     Ok((
-                        row.get::<_, i64>(0)?,
+                        row.get::<_, Option<String>>(0)?,
                         row.get::<_, Option<String>>(1)?,
                         row.get::<_, Option<String>>(2)?,
                         row.get::<_, Option<String>>(3)?,
-                        row.get::<_, Option<String>>(4)?,
+                        row.get::<_, String>(4)?,
                         row.get::<_, String>(5)?,
                         row.get::<_, String>(6)?,
-                        row.get::<_, String>(7)?,
                     ))
                 },
             )
             .optional()?;
 
-        Ok(row.map(|(account_id, login, name, email, avatar_url, scopes, token, expires_at)| {
+        Ok(row.map(|(login, name, email, avatar_url, scopes, token, expires_at)| {
             StoredToken {
-                account_id,
                 login: login.unwrap_or_default(),
                 name,
                 email,
@@ -412,7 +410,6 @@ impl Db {
 /// opens it.
 #[derive(Debug, Clone)]
 pub struct StoredToken {
-    pub account_id: i64,
     pub login: String,
     pub name: Option<String>,
     pub email: Option<String>,
