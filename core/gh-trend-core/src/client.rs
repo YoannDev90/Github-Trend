@@ -43,6 +43,7 @@ pub struct GhTrendCore {
     info: CoreInfo,
     enrichment_limit: AtomicU32,
     auth_generation: AtomicU64,
+    auth_pending_generation: AtomicU64,
 }
 
 #[uniffi::export]
@@ -95,6 +96,7 @@ impl GhTrendCore {
             info,
             enrichment_limit: AtomicU32::new(prefs.enrichment_limit),
             auth_generation: AtomicU64::new(0),
+            auth_pending_generation: AtomicU64::new(0),
         };
         core.apply(&prefs);
         Ok(Arc::new(core))
@@ -213,7 +215,8 @@ impl GhTrendCore {
 
     /// Starts a device-flow sign-in: show `user_code`, then call `auth_await`.
     pub fn auth_begin(&self) -> Result<DeviceCode, CoreError> {
-        self.auth_generation.fetch_add(1, Ordering::SeqCst);
+        let generation = self.auth_generation.fetch_add(1, Ordering::SeqCst) + 1;
+        self.auth_pending_generation.store(generation, Ordering::SeqCst);
         auth::begin(&self.http, &self.config())
     }
 
@@ -237,7 +240,7 @@ impl GhTrendCore {
             &device_code,
             interval_seconds,
             expires_in_seconds,
-            self.auth_generation.load(Ordering::SeqCst),
+            self.auth_pending_generation.load(Ordering::SeqCst),
             &self.auth_generation,
         )
     }
