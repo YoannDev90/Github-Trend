@@ -601,7 +601,13 @@ impl GhTrendCore {
     }
 
     fn hide_dismissed(&self, repos: &mut Vec<TrendingRepo>) -> Result<(), CoreError> {
-        let dismissed = self.db.dismissed_slugs()?;
+        let dismissed = match self.db.dismissed_slugs() {
+            Ok(dismissed) => dismissed,
+            Err(err) => {
+                tracing::warn!(%err, "could not read the hidden repositories");
+                return Ok(());
+            }
+        };
         if dismissed.is_empty() {
             return Ok(());
         }
