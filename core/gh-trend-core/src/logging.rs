@@ -119,6 +119,11 @@ fn install_panic_hook() {
 
 /// Changes the level of the running subscriber, if one is installed.
 pub fn set_level(level: &str) {
+    // GH_TREND_LOG is the escape hatch for a boot that fails before the
+    // preferences can be read; a stored level must not overwrite it.
+    if std::env::var_os("GH_TREND_LOG").is_some() {
+        return;
+    }
     if let Some(handle) = PROMOTE.get() {
         if let Err(err) = handle.reload(filter_for(level)) {
             tracing::warn!(error = %err, level, "cannot change the log level");
