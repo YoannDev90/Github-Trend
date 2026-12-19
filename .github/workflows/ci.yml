@@ -47,6 +47,13 @@ jobs:
       - name: Core + desktop tests
         run: ./gradlew :composeApp:desktopTest --no-daemon
 
+      # A stale gh_trend_core.kt passes compilation and then fails every
+      # desktop test with "UniFFI API checksum mismatch" at runtime.
+      - name: Generated bindings are current
+        run: |
+          make bindings
+          git diff --exit-code -- composeApp/src/commonMain/kotlin/dev/yoann/githubtrend/core/gh_trend_core.kt
+
       # Cross-compiles the core per ABI before the APK is packaged.
       - name: Android assemble
         run: ./gradlew :androidApp:assembleDebug --no-daemon
