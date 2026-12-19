@@ -260,14 +260,6 @@ class TrendingStore(
         applyLanguages(setOf(language))
     }
 
-    /**
-     * The language the search box names, if it names one. The text filter only
-     * sees the rows already loaded, so searching "Swift" on a feed without any
-     * Swift repository looked like a dead end even though the language exists.
-     */
-    val queryLanguage: String?
-        get() = namedLanguage(state.query, state.feedLanguages + state.catalog)
-
     private fun applyLanguages(next: Set<String>) {
         if (next == state.selectedLanguages) return
         rememberLanguages(next)
