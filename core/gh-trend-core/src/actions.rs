@@ -162,7 +162,13 @@ pub fn set_star(
         .unwrap_or(starred);
     }
 
-    db.set_starred(&format!("{owner}/{name}"), state.starred)?;
+    if let Err(err) = db.set_starred(&format!("{owner}/{name}"), state.starred) {
+        tracing::warn!(
+            repo = %format!("{owner}/{name}"),
+            error = %err,
+            "GitHub accepted the star but the local cache could not be updated"
+        );
+    }
     tracing::info!(repo = %format!("{owner}/{name}"), starred = state.starred, "star updated");
     Ok(state)
 }
@@ -193,7 +199,13 @@ pub fn set_watch(
             .unwrap_or(watching);
     }
 
-    db.set_watched(&format!("{owner}/{name}"), state.watching)?;
+    if let Err(err) = db.set_watched(&format!("{owner}/{name}"), state.watching) {
+        tracing::warn!(
+            repo = %format!("{owner}/{name}"),
+            error = %err,
+            "GitHub accepted the watch but the local cache could not be updated"
+        );
+    }
     tracing::info!(repo = %format!("{owner}/{name}"), watching = state.watching, "watch updated");
     Ok(state)
 }
