@@ -408,10 +408,24 @@ class TrendingStore(
 
     suspend fun exportPreferences(): String = gateway.exportPreferences()
 
-    /** Restores settings and reflects them immediately, without a restart. */
+    /** Restores settings, including the remembered feed selection, without a restart. */
     suspend fun importPreferences(json: String): Preferences {
         val restored = gateway.importPreferences(json)
         state = state.copy(prefs = restored)
+        if (restored.rememberPeriod) {
+            val period = TimeRange.entries.firstOrNull { it.apiValue == restored.lastPeriod }
+            val languages = restored.lastLanguages.toSet()
+            if ((period != null && period != state.since) || languages != state.selectedLanguages) {
+                state = state.copy(
+                    since = period ?: state.since,
+                    selectedLanguages = languages,
+                    repos = emptyList(),
+                    source = null,
+                )
+                paintFromCache()
+                refresh(force = false)
+            }
+        }
         return restored
     }
 
