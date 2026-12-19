@@ -12,10 +12,10 @@ const NONCE_LEN: usize = 12;
 
 /// Encrypts the GitHub token at rest.
 ///
-/// The key lives next to the database with owner-only permissions. This is the
-/// same trade-off the previous client made: no OS keyring, because Flatpak and
-/// Android builds make a real keyring a per-platform problem, and a key file
-/// still keeps the token out of plain text in the database.
+/// The key lives next to the database with owner-only permissions. There is no
+/// OS keyring: Flatpak and Android builds make a real keyring a per-platform
+/// problem, and a key file still keeps the token out of plain text in the
+/// database.
 pub struct Vault {
     key: Key<Aes256Gcm>,
 }
