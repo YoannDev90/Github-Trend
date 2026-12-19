@@ -410,6 +410,8 @@ class TrendingStore(
 
     /** Restores settings, including the remembered feed selection, without a restart. */
     suspend fun importPreferences(json: String): Preferences {
+        prefsJob?.cancel()
+        prefsJob = null
         val restored = gateway.importPreferences(json)
         state = state.copy(prefs = restored)
         if (restored.rememberPeriod) {
