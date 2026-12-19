@@ -159,6 +159,12 @@ fun TrendingScreen(store: TrendingStore, account: AccountStore, startAt: StartSc
     }
 
     val sheetRepo = state.sheet?.let { slug -> state.repos.firstOrNull { it.fullName == slug } }
+    // A refresh or a period change can drop the open repository from the feed;
+    // close the sheet instead of leaving a slug that Escape still consumes.
+    LaunchedEffect(state.sheet, state.repos) {
+        val slug = state.sheet ?: return@LaunchedEffect
+        if (state.repos.none { it.fullName == slug }) store.closeSheet()
+    }
     if (sheetRepo != null) {
         RepoSheet(
             repo = sheetRepo,
