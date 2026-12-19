@@ -106,7 +106,7 @@ fun StarListsDialog(
 
     fun create() {
         val name = newName.trim()
-        if (name.isEmpty() || busy) return
+        if (name.isEmpty() || busy || loading) return
         busy = true
         error = null
         scope.launch {
@@ -270,7 +270,7 @@ fun StarListsDialog(
                     Spacer(Modifier.width(6.dp))
                     TextButton(
                         onClick = ::create,
-                        enabled = !busy && newName.isNotBlank(),
+                        enabled = !busy && !loading && newName.isNotBlank(),
                     ) {
                         Text(
                             stringResource(Res.string.create_list),
