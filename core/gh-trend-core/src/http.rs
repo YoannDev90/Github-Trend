@@ -270,7 +270,7 @@ impl Http {
                         "request failed"
                     );
 
-                    if !retriable || attempt == policy.max_retries {
+                    if !retriable || attempt >= max_retries {
                         return Err(error);
                     }
                     last_error = Some(error);
@@ -285,7 +285,7 @@ impl Http {
                         error = %err,
                         "transport error"
                     );
-                    if attempt == policy.max_retries {
+                    if attempt >= max_retries {
                         return Err(CoreError::network(err));
                     }
                     last_error = Some(CoreError::network(err));
@@ -392,6 +392,46 @@ mod tests {
         assert_eq!(backoff_for(policy, 1), Duration::from_millis(500));
         assert_eq!(backoff_for(policy, 2), Duration::from_millis(1000));
         assert_eq!(backoff_for(policy, 20), Duration::from_secs(16));
+    }
+
+    #[test]
+    fn a_single_use_post_does_not_sleep_for_a_retry_it_will_not_make() {
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let hits = Arc::new(AtomicUsize::new(0));
+        let counter = Arc::clone(&hits);
+        let server = std::thread::spawn(move || {
+            for stream in listener.incoming().take(1) {
+                let mut stream = stream.unwrap();
+                let mut buffer = [0u8; 2048];
+                let _ = stream.read(&mut buffer);
+                counter.fetch_add(1, Ordering::SeqCst);
+                let body = r#"{"message":"boom"}"#;
+                let response = format!(
+                    "HTTP/1.1 500 Internal Server Error\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                );
+                let _ = stream.write_all(response.as_bytes());
+            }
+        });
+
+        let mut config = Config::default();
+        config.trending.base_backoff_milliseconds = 5_000;
+        let http = Http::new(&config).unwrap();
+        let started = Instant::now();
+        assert!(http
+            .post_form(&format!("http://{address}/token"), &[("code", "abc".to_string())])
+            .is_err());
+
+        assert!(started.elapsed() < Duration::from_secs(1), "a non-retried POST must not wait");
+        assert_eq!(hits.load(Ordering::SeqCst), 1, "the POST was sent once");
+        server.join().unwrap();
     }
 
     #[test]
