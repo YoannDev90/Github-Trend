@@ -114,14 +114,17 @@ fun LogViewerDialog(
         } while (live)
     }
 
-    // Follow the end of the file unless the reader scrolled back.
-    LaunchedEffect(text) {
-        if (pinned) scroll.animateScrollTo(scroll.maxValue)
+    // Follow the end of the file unless the reader scrolled back. Waiting for
+    // maxValue matters: after new text the old maximum would scroll short.
+    LaunchedEffect(text, scroll.maxValue) {
+        if (pinned && scroll.maxValue > 0) scroll.scrollTo(scroll.maxValue)
     }
 
-    // Scrolling back unpins the tail until the reader returns to the bottom.
-    LaunchedEffect(scroll.value, scroll.maxValue) {
-        if (scroll.maxValue > 0) pinned = scroll.value >= scroll.maxValue - 4
+    // Only a real drag changes the pin, not the content growing under it.
+    LaunchedEffect(scroll.isScrollInProgress, scroll.value, scroll.maxValue) {
+        if (scroll.isScrollInProgress && scroll.maxValue > 0) {
+            pinned = scroll.value >= scroll.maxValue - 4
+        }
     }
 
     LaunchedEffect(copied) {
