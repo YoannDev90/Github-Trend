@@ -1,3 +1,4 @@
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -143,6 +144,9 @@ tasks.withType<JavaExec>().configureEach {
 tasks.withType<Test>().configureEach {
     dependsOn(syncRustLib)
     systemProperty("jna.library.path", nativeDir.get().asFile.absolutePath)
+    // The default console output hides the cause; a native-load failure is
+    // otherwise just "ExceptionInInitializerError at CoreGatewayTest.kt".
+    testLogging { exceptionFormat = TestExceptionFormat.FULL }
 }
 
 // `prepareAppResources` is created by the Compose plugin and reads
