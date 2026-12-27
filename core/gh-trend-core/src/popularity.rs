@@ -50,6 +50,10 @@ pub fn ranking(db: &Db, http: &Http, config: &Config, force: bool) -> Vec<Langua
 
     match http.get_text(&config.github.popularity_url, &[]) {
         Ok(body) => match parse_payload(&body) {
+            Ok(ranks) if ranks.is_empty() => {
+                tracing::warn!("the language ranking came back empty, trying stale cache");
+                stale(db)
+            }
             Ok(ranks) => {
                 if let Err(err) = db.put_popularity(
                     &serialize(&ranks),
