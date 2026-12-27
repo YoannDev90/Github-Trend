@@ -282,10 +282,9 @@ impl GhTrendCore {
         slugs: Vec<String>,
     ) -> Result<Vec<RepoActionRow>, CoreError> {
         let token = auth::token(&self.db, &self.vault)?;
-        let mut rows = Vec::with_capacity(slugs.len());
-        for chunk in slugs.chunks(actions::BATCH) {
-            rows.extend(actions::states(&self.http, &self.config(), &token, chunk)?);
-        }
+        let rows = action_states_in_chunks(&slugs, |chunk| {
+            actions::states(&self.http, &self.config(), &token, chunk)
+        })?;
         tracing::debug!(
             requested = slugs.len(),
             answered = rows.len(),
@@ -651,6 +650,32 @@ fn changed_fields(previous: &Preferences, next: &Preferences) -> String {
     }
 }
 
+/// A failed batch must not throw away the batches that already answered:
+/// the UI can seed the rows it received and retry the rest later.
+fn action_states_in_chunks<F>(
+    slugs: &[String],
+    mut fetch: F,
+) -> Result<Vec<RepoActionRow>, CoreError>
+where
+    F: FnMut(&[String]) -> Result<Vec<RepoActionRow>, CoreError>,
+{
+    let mut rows = Vec::with_capacity(slugs.len());
+    let mut first_error = None;
+    for chunk in slugs.chunks(actions::BATCH) {
+        match fetch(chunk) {
+            Ok(batch) => rows.extend(batch),
+            Err(err) => {
+                tracing::warn!(%err, "one action-state batch failed");
+                first_error.get_or_insert(err);
+            }
+        }
+    }
+    if rows.is_empty() && !slugs.is_empty() && let Some(err) = first_error {
+        return Err(err);
+    }
+    Ok(rows)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -675,5 +700,47 @@ mod tests {
         let after = Preferences { log_level: "debug".into(), density: "compact".into(), ..before.clone() };
         assert_eq!(changed_fields(&before, &after), "density,logLevel");
         assert_eq!(changed_fields(&before, &before), "none");
+    }
+
+    #[test]
+    fn action_batches_keep_the_rows_that_answered() {
+        let slugs: Vec<String> = (0..25).map(|index| format!("owner/repo{index}")).collect();
+        let mut calls = 0;
+        let rows = action_states_in_chunks(&slugs, |chunk| {
+            calls += 1;
+            if calls == 2 {
+                return Err(CoreError::Network {
+                    detail: "the second batch timed out".to_string(),
+                });
+            }
+            Ok(chunk
+                .iter()
+                .map(|slug| RepoActionRow {
+                    full_name: slug.clone(),
+                    state: RepoActionState {
+                        starred: true,
+                        watching: false,
+                    },
+                })
+                .collect())
+        })
+        .unwrap();
+
+        assert_eq!(rows.len(), actions::BATCH);
+        assert_eq!(rows[0].full_name, "owner/repo0");
+        assert_eq!(rows[rows.len() - 1].full_name, "owner/repo19");
+    }
+
+    #[test]
+    fn action_batches_still_fail_when_nothing_answered() {
+        let slugs = vec!["owner/repo".to_string()];
+        let error = action_states_in_chunks(&slugs, |_| {
+            Err(CoreError::Network {
+                detail: "offline".to_string(),
+            })
+        })
+        .unwrap_err();
+
+        assert!(error.to_string().contains("offline"));
     }
 }
