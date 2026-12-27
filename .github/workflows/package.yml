@@ -8,7 +8,7 @@ on:
   workflow_call:
     inputs:
       label:
-        description: "What the files are named after: `sha` for the short commit, or a version such as 3.0.0"
+        description: "What the files are named after: `sha` for the short commit, or a version such as 3.1.0"
         type: string
         default: sha
       android:
