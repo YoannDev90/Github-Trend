@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 
 use crate::config::Config;
-use crate::error::CoreError;
+use crate::error::{CoreError, error_chain};
 
 const ACCEPT: &str = "accept";
 const GITHUB_JSON: &str = "application/vnd.github+json";
@@ -48,7 +48,7 @@ impl Http {
             .connect_timeout(Duration::from_secs(config.trending.connect_timeout_seconds))
             .pool_idle_timeout(Duration::from_secs(300))
             .build()
-            .map_err(CoreError::network)?;
+            .map_err(|err| CoreError::network_chain(&err))?;
 
         Ok(Self {
             client,
@@ -120,7 +120,7 @@ impl Http {
 
     pub fn get_text(&self, url: &str, query: &[(&str, &str)]) -> Result<String, CoreError> {
         let response = self.execute("GET", url, true, || self.client.get(url).query(query))?;
-        response.text().map_err(CoreError::network)
+        response.text().map_err(|err| CoreError::network_chain(&err))
     }
 
     pub fn get_json(&self, url: &str, bearer: Option<&str>) -> Result<Value, CoreError> {
@@ -191,11 +191,13 @@ impl Http {
         response.json().map_err(CoreError::parse)
     }
 
-    /// Form-encoded POST that answers JSON, as the OAuth endpoints do. Never
-    /// retried: a device-code exchange is single-use, so a lost answer would
-    /// turn a successful sign-in into an error.
+    /// Form-encoded POST that answers JSON, as the OAuth endpoints do.
+    /// Retried like the other verbs: a repeated device-flow poll is ignored
+    /// until the user approves, and a lost device-code request can be asked
+    /// for again. One keep-alive connection closed by the edge used to abort
+    /// the whole sign-in.
     pub fn post_form(&self, url: &str, form: &[(&str, String)]) -> Result<Value, CoreError> {
-        let response = self.execute("POST", url, false, || {
+        let response = self.execute("POST", url, true, || {
             self.client
                 .post(url)
                 .header(ACCEPT, "application/json")
@@ -282,13 +284,13 @@ impl Http {
                         url = %redacted,
                         elapsed_ms = started.elapsed().as_millis() as u64,
                         attempt = attempt + 1,
-                        error = %err,
+                        error = %error_chain(&err),
                         "transport error"
                     );
                     if attempt >= max_retries {
-                        return Err(CoreError::network(err));
+                        return Err(CoreError::network_chain(&err));
                     }
-                    last_error = Some(CoreError::network(err));
+                    last_error = Some(CoreError::network_chain(&err));
                 }
             }
 
@@ -395,7 +397,7 @@ mod tests {
     }
 
     #[test]
-    fn a_single_use_post_does_not_sleep_for_a_retry_it_will_not_make() {
+    fn a_retried_form_post_tries_again_after_a_server_error() {
         use std::io::{Read, Write};
         use std::net::TcpListener;
         use std::sync::Arc;
@@ -406,14 +408,18 @@ mod tests {
         let hits = Arc::new(AtomicUsize::new(0));
         let counter = Arc::clone(&hits);
         let server = std::thread::spawn(move || {
-            for stream in listener.incoming().take(1) {
+            for (index, stream) in listener.incoming().take(2).enumerate() {
                 let mut stream = stream.unwrap();
                 let mut buffer = [0u8; 2048];
                 let _ = stream.read(&mut buffer);
                 counter.fetch_add(1, Ordering::SeqCst);
-                let body = r#"{"message":"boom"}"#;
+                let (status, body) = if index == 0 {
+                    ("500 Internal Server Error", r#"{"message":"boom"}"#)
+                } else {
+                    ("200 OK", r#"{"ok":true}"#)
+                };
                 let response = format!(
-                    "HTTP/1.1 500 Internal Server Error\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{}",
+                    "HTTP/1.1 {status}\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{}",
                     body.len(),
                     body
                 );
@@ -422,15 +428,56 @@ mod tests {
         });
 
         let mut config = Config::default();
-        config.trending.base_backoff_milliseconds = 5_000;
+        config.trending.base_backoff_milliseconds = 5;
         let http = Http::new(&config).unwrap();
-        let started = Instant::now();
-        assert!(http
+        let payload = http
             .post_form(&format!("http://{address}/token"), &[("code", "abc".to_string())])
-            .is_err());
+            .unwrap();
 
-        assert!(started.elapsed() < Duration::from_secs(1), "a non-retried POST must not wait");
-        assert_eq!(hits.load(Ordering::SeqCst), 1, "the POST was sent once");
+        assert_eq!(payload["ok"], true);
+        assert_eq!(hits.load(Ordering::SeqCst), 2, "the POST was retried once");
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn a_form_post_retries_after_a_dropped_connection() {
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let hits = Arc::new(AtomicUsize::new(0));
+        let counter = Arc::clone(&hits);
+        let server = std::thread::spawn(move || {
+            for (index, stream) in listener.incoming().take(2).enumerate() {
+                let mut stream = stream.unwrap();
+                let mut buffer = [0u8; 2048];
+                let _ = stream.read(&mut buffer);
+                counter.fetch_add(1, Ordering::SeqCst);
+                if index == 0 {
+                    continue;
+                }
+                let body = r#"{"ok":true}"#;
+                let response = format!(
+                    "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{}",
+                    body.len(),
+                    body
+                );
+                let _ = stream.write_all(response.as_bytes());
+            }
+        });
+
+        let mut config = Config::default();
+        config.trending.base_backoff_milliseconds = 5;
+        let http = Http::new(&config).unwrap();
+        let payload = http
+            .post_form(&format!("http://{address}/token"), &[("code", "abc".to_string())])
+            .unwrap();
+
+        assert_eq!(payload["ok"], true);
+        assert_eq!(hits.load(Ordering::SeqCst), 2, "the dropped POST was retried");
         server.join().unwrap();
     }
 

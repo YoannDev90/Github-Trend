@@ -39,6 +39,16 @@ impl CoreError {
         }
     }
 
+    /// The same as [`Self::network`], with the underlying causes appended.
+    /// `reqwest` only prints "error sending request"; the cause (DNS, TLS,
+    /// connection reset) is in its source chain and is what makes a report
+    /// actionable.
+    pub(crate) fn network_chain(err: &(dyn std::error::Error + 'static)) -> Self {
+        Self::Network {
+            detail: error_chain(err),
+        }
+    }
+
     pub fn parse(err: impl std::fmt::Display) -> Self {
         Self::Parse {
             detail: err.to_string(),
@@ -62,7 +72,7 @@ impl From<reqwest::Error> for CoreError {
                 detail: err.to_string(),
             }
         } else {
-            Self::network(err)
+            Self::network_chain(&err)
         }
     }
 }
@@ -81,6 +91,17 @@ impl From<std::io::Error> for CoreError {
             detail: err.to_string(),
         }
     }
+}
+
+pub(crate) fn error_chain(err: &(dyn std::error::Error + 'static)) -> String {
+    let mut detail = err.to_string();
+    let mut source = err.source();
+    while let Some(cause) = source {
+        detail.push_str(": ");
+        detail.push_str(&cause.to_string());
+        source = cause.source();
+    }
+    detail
 }
 
 /// Counts arrive as strings from the upstream scraper ("46253") but we accept
@@ -108,4 +129,19 @@ where
             .unwrap_or(0),
         Count::Absent => 0,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_error_chain_keeps_the_cause() {
+        #[derive(Debug, thiserror::Error)]
+        #[error("outer")]
+        struct Outer(#[source] std::io::Error);
+
+        let error = Outer(std::io::Error::new(std::io::ErrorKind::TimedOut, "inner"));
+        assert_eq!(error_chain(&error), "outer: inner");
+    }
 }
