@@ -34,7 +34,7 @@ refuses to run when the input and that line disagree, because the version
 names the APK, the .deb and the window title.
 
 ```sh
-gh workflow run release.yml --ref <branch> -f version=3.1.0 -f draft=false
+gh workflow run release.yml --ref <branch> -f version=3.1.1 -f draft=false
 ```
 
 The APK is signed with the release keystore only when `KEYSTORE_BASE64`,
