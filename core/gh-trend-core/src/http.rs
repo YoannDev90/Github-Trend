@@ -1,3 +1,4 @@
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 use std::sync::RwLock;
 use std::time::{Duration, Instant};
@@ -26,6 +27,8 @@ pub struct NetworkPolicy {
 pub struct Http {
     client: reqwest::blocking::Client,
     policy: RwLock<NetworkPolicy>,
+    user_agent: String,
+    connect_timeout: Duration,
     /// Last `x-ratelimit-remaining` and `x-ratelimit-reset` the API sent.
     /// Anonymous callers only get 60 requests an hour, so the enrichment has to
     /// know when to stop instead of walking into a wall of 403s.
@@ -43,15 +46,19 @@ pub struct Quota {
 
 impl Http {
     pub fn new(config: &Config) -> Result<Self, CoreError> {
+        let user_agent = config.github.user_agent.clone();
+        let connect_timeout = Duration::from_secs(config.trending.connect_timeout_seconds);
         let client = reqwest::blocking::Client::builder()
-            .user_agent(&config.github.user_agent)
-            .connect_timeout(Duration::from_secs(config.trending.connect_timeout_seconds))
+            .user_agent(&user_agent)
+            .connect_timeout(connect_timeout)
             .pool_idle_timeout(Duration::from_secs(300))
             .build()
             .map_err(|err| CoreError::network_chain(&err))?;
 
         Ok(Self {
             client,
+            user_agent,
+            connect_timeout,
             remaining: AtomicI64::new(-1),
             reset_at: AtomicU64::new(0),
             policy: RwLock::new(NetworkPolicy {
@@ -196,7 +203,36 @@ impl Http {
     /// until the user approves, and a lost device-code request can be asked
     /// for again. One keep-alive connection closed by the edge used to abort
     /// the whole sign-in.
+    ///
+    /// Android's system resolver sometimes answers NODATA for `github.com`
+    /// while the browser still reaches it through its own DoH. In that case
+    /// the request is retried once against an address resolved over HTTPS.
     pub fn post_form(&self, url: &str, form: &[(&str, String)]) -> Result<Value, CoreError> {
+        let error = match self.post_form_direct(url, form) {
+            Ok(payload) => return Ok(payload),
+            Err(error) => error,
+        };
+        if !is_dns_error(&error) {
+            return Err(error);
+        }
+
+        tracing::warn!(%error, "system DNS failed, trying DNS-over-HTTPS");
+        match self.post_form_via_doh(url, form) {
+            Ok(payload) => Ok(payload),
+            Err(fallback) => {
+                tracing::warn!(%fallback, "DNS-over-HTTPS fallback failed");
+                Err(CoreError::Network {
+                    detail: format!("{error}; DNS-over-HTTPS fallback failed: {fallback}"),
+                })
+            }
+        }
+    }
+
+    fn post_form_direct(
+        &self,
+        url: &str,
+        form: &[(&str, String)],
+    ) -> Result<Value, CoreError> {
         let response = self.execute("POST", url, true, || {
             self.client
                 .post(url)
@@ -204,6 +240,80 @@ impl Http {
                 .form(form)
         })?;
         response.json().map_err(CoreError::parse)
+    }
+
+    fn post_form_via_doh(
+        &self,
+        url: &str,
+        form: &[(&str, String)],
+    ) -> Result<Value, CoreError> {
+        let parsed = reqwest::Url::parse(url).map_err(CoreError::parse)?;
+        let host = parsed
+            .host_str()
+            .ok_or_else(|| CoreError::Network {
+                detail: format!("{url} has no host"),
+            })?
+            .to_string();
+        let port = parsed.port_or_known_default().unwrap_or(443);
+        let ip = self.resolve_via_doh(&host)?;
+        let client = reqwest::blocking::Client::builder()
+            .user_agent(&self.user_agent)
+            .connect_timeout(self.connect_timeout)
+            .resolve(&host, SocketAddr::new(ip, port))
+            .build()
+            .map_err(|err| CoreError::network_chain(&err))?;
+        let response = client
+            .post(url)
+            .header(ACCEPT, "application/json")
+            .form(form)
+            .timeout(self.policy().timeout)
+            .send()
+            .map_err(|err| CoreError::network_chain(&err))?;
+        let status = response.status();
+        if !status.is_success() {
+            let detail = response.text().unwrap_or_default();
+            return Err(CoreError::Http {
+                status: status.as_u16(),
+                detail: detail.chars().take(300).collect(),
+            });
+        }
+        response.json().map_err(CoreError::parse)
+    }
+
+    fn resolve_via_doh(&self, host: &str) -> Result<IpAddr, CoreError> {
+        const ENDPOINTS: [(&str, &str); 4] = [
+            ("https://1.1.1.1/dns-query", "application/dns-json"),
+            ("https://8.8.8.8/resolve", "application/dns-json"),
+            ("https://cloudflare-dns.com/dns-query", "application/dns-json"),
+            ("https://dns.google/resolve", "application/dns-json"),
+        ];
+        let mut last_error = None;
+        for (endpoint, accept) in ENDPOINTS {
+            let result = self.execute("GET", endpoint, true, || {
+                self.client
+                    .get(endpoint)
+                    .query(&[("name", host), ("type", "A")])
+                    .header(ACCEPT, accept)
+            });
+            match result {
+                Ok(response) => match response.json::<Value>() {
+                    Ok(payload) => {
+                        if let Some(ip) = parse_doh_ipv4(&payload) {
+                            tracing::info!(host, endpoint, ip = %ip, "DNS-over-HTTPS resolved");
+                            return Ok(ip);
+                        }
+                        last_error = Some(CoreError::Parse {
+                            detail: format!("{endpoint} returned no A record for {host}"),
+                        });
+                    }
+                    Err(err) => last_error = Some(CoreError::parse(err)),
+                },
+                Err(err) => last_error = Some(err),
+            }
+        }
+        Err(last_error.unwrap_or_else(|| CoreError::Network {
+            detail: "DNS-over-HTTPS returned no address".to_string(),
+        }))
     }
 
     /// Runs `build` with retries on 429 and 5xx, honouring the current policy.
@@ -310,6 +420,26 @@ impl Http {
     }
 }
 
+fn is_dns_error(error: &CoreError) -> bool {
+    match error {
+        CoreError::Network { detail } => {
+            detail.contains("dns error") || detail.contains("failed to lookup address")
+        }
+        _ => false,
+    }
+}
+
+fn parse_doh_ipv4(payload: &Value) -> Option<IpAddr> {
+    payload
+        .get("Answer")?
+        .as_array()?
+        .iter()
+        .filter(|answer| answer.get("type").and_then(Value::as_u64) == Some(1))
+        .filter_map(|answer| answer.get("data").and_then(Value::as_str))
+        .find_map(|data| data.parse::<Ipv4Addr>().ok())
+        .map(IpAddr::V4)
+}
+
 fn header(response: &reqwest::blocking::Response, name: &str) -> Option<String> {
     response
         .headers()
@@ -351,6 +481,7 @@ fn with_bearer(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     #[test]
     fn urls_lose_their_query_string_before_being_logged() {
@@ -479,6 +610,35 @@ mod tests {
         assert_eq!(payload["ok"], true);
         assert_eq!(hits.load(Ordering::SeqCst), 2, "the dropped POST was retried");
         server.join().unwrap();
+    }
+
+    #[test]
+    fn a_doh_answer_yields_its_first_ipv4_address() {
+        let payload = json!({
+            "Status": 0,
+            "Answer": [
+                {"name": "github.com.", "type": 5, "data": "github.com."},
+                {"name": "github.com.", "type": 1, "data": "140.82.113.3"}
+            ]
+        });
+        assert_eq!(
+            parse_doh_ipv4(&payload),
+            Some(IpAddr::V4(Ipv4Addr::new(140, 82, 113, 3)))
+        );
+        assert_eq!(parse_doh_ipv4(&json!({"Status": 3})), None);
+    }
+
+    #[test]
+    fn only_a_dns_failure_triggers_the_doh_fallback() {
+        assert!(is_dns_error(&CoreError::Network {
+            detail: "client error (Connect): dns error: no address".to_string(),
+        }));
+        assert!(!is_dns_error(&CoreError::Network {
+            detail: "connection reset by peer".to_string(),
+        }));
+        assert!(!is_dns_error(&CoreError::Auth {
+            detail: "access denied".to_string(),
+        }));
     }
 
     #[test]

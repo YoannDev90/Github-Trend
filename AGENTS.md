@@ -19,7 +19,7 @@ export PATH=$HOME/.cargo/bin:$PATH
 export JAVA_HOME=$HOME/tools/jdk-21.0.13.1+2
 export ANDROID_HOME=$HOME/tools/android-sdk
 
-cargo test --manifest-path core/gh-trend-core/Cargo.toml   # 98 unit + 1 smoke
+cargo test --manifest-path core/gh-trend-core/Cargo.toml   # 100 unit + 1 smoke
 ./gradlew :composeApp:desktopTest                          # Kotlin tests
 ./gradlew :composeApp:compileDebugKotlinAndroid
 ```
@@ -34,7 +34,7 @@ refuses to run when the input and that line disagree, because the version
 names the APK, the .deb and the window title.
 
 ```sh
-gh workflow run release.yml --ref <branch> -f version=3.1.1 -f draft=false
+gh workflow run release.yml --ref <branch> -f version=3.1.2 -f draft=false
 ```
 
 The APK is signed with the release keystore only when `KEYSTORE_BASE64`,
